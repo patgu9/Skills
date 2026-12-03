@@ -12,19 +12,27 @@ Produce clear, unambiguous, scan-friendly technical prose using **Google Technic
 ## Hard Constraints
 
 1. **Macro structure & paragraphs (Google Tech Writing):**
-   - State scope, prerequisites, and **non-goals** early; define concepts before the steps that use them.
+   - State scope, prerequisites, and **non-goals** early; order content by reader purpose so concepts and prerequisites appear before the steps or rules that use them.
+   - Keep exceptions and boundary conditions directly beside the rule they limit; prefix unapproved items or unknowns explicitly (`Proposal:`, `Open question:`, `Not verified:`).
    - Start every paragraph with its **topic sentence** (state the conclusion, behavior, or rule in sentence 1).
    - Limit paragraphs to **≤ 6 sentences** in English (**≤ 4 sentences** in Chinese), covering one topic per paragraph.
-   - Convert any sentence with **≥ 3 parallel items, branches, or steps** into a vertical list (introduced by a complete clause ending in `:`) or a comparison table.
-   - Introduce diagrams and tables *before* showing them and state the key takeaway without narrating every arrow or cell.
+   - Use one representation per fact: convert any sentence with **≥ 3 parallel items, branches, or steps** into a vertical list (introduced by a complete clause ending in `:`) or a comparison table; use diagrams for flows or state transitions.
+   - Introduce diagrams, tables, and code samples *before* showing them and state the key takeaway without narrating every arrow or cell.
    - Lock terminology: **one term per concept** (no synonym rotation). Spell out acronyms on first use, and **never introduce an acronym used fewer than 3 times**.
-2. **Micro syntax & vocabulary (80% STE-100):**
-   - **Instructions (Procedural):** Imperative verb, **1 action per sentence**, **condition first** (`If X, do Y`), **≤ 20 words** in English (**≤ 30 chars** in Chinese). Never put required actions inside `Note:` or `Tip:` blocks.
+2. **Micro syntax & 80% STE-100 boundary:**
+   - **Instructions (Procedural):** Imperative verb, **1 action per sentence** (unless two actions are simultaneous), **condition first** (`If X, do Y`), **≤ 20 words** in English (**≤ 30 chars** in Chinese). Never put required actions inside `Note:` or `Tip:` blocks.
    - **System descriptions & requirements:** Active voice (**≥ 90%**), simple present tense, **≤ 25 words** in English (**≤ 45 chars** in Chinese). Requirements must keep explicit `Actor + must / must not / may + verb`.
    - **Noun clusters:** Max **3 consecutive nouns** in English (unpack longer clusters with `of`, `for`, `in`, `from`) or max **2 nested `的` modifiers** in Chinese.
-   - **Language routing:**
-     - For **English prose**, enforce the word replacements and grammar rules in [English controls](references/english-controls.md).
-     - For **Chinese or other languages**, enforce the structural equivalents and dummy-verb removal in the [writing guide](references/writing-guide.md#chinese-and-cross-language-controls).
+   - **80% software adaptation:** Preserve exact code identifiers, CLI flags, file paths, API fields, UI labels, and direct quotations (wrap code literals in backticks; count a literal, path, or URL as 1 word). Allow standard single-meaning software verbs (`authenticate`, `configure`, `deploy`, `parse`, `query`, `retry`, `validate`, `verify`, etc.); enforce the strict aerospace STE dictionary only when explicitly requested.
+3. **English vocabulary & grammar controls:**
+   - **Grammar & logical force:** Remove nominalizations (`perform a validation` → `validate`) and dangling `-ing` clauses; anchor demonstrative pronouns (`This lock`, not `This`); use restrictive `that` (no commas) vs. non-restrictive `, which` (commas, or split sentences); preserve exact modal force (`must`/`must not` = mandatory, `should` = recommendation, `may` = permission only, `can` = capability/possibility) and explicit bounds (`larger than 10 MB` / `> 10 MB`, `at least 10 MB` / `≥ 10 MB`, `10 MB or smaller` / `≤ 10 MB`).
+   - **Controlled verbs:** `utilize`/`leverage` → `use`; `perform`/`execute` + noun → direct verb or `run`; `ensure` → `make sure` (or `verify`); `check` (verb) → `examine`/`verify` (`check` is a noun only); `initiate`/`commence` → `start`; `terminate`/`cease` → `stop`; `modify`/`alter` → `change`; `attempt` → `try`; `indicate`/`denote` → `show`; `obtain`/`acquire` → `get`; `provide`/`supply` → `give`/`send`/`return`/`include`; `eliminate`/`purge` → `remove`/`delete`.
+   - **Controlled connectors & modifiers:** `since`/`as` (cause) → `because` (`since` = time only); `while` (contrast) → `although` (`while` = simultaneous time only); `in order to` → `to`; `in the event that` → `if`; `prior to` → `before`; `subsequent to`/`following` → `after`; `via` → `by`/`through`/`with`; `additional` → `more`/`other`; `sufficient` → `enough`; `approximately` → `about`; `numerous`/`multiple` → exact count or `many`/`several`.
+4. **Chinese & cross-language controls:**
+   - Do not apply English word counts or morphological rules to non-English prose.
+   - Delete bureaucratic dummy verbs (`进行`, `加以`, `予以`, `实现`, `完成`, `开展`, `做出`) and use direct verbs (`校验参数合法性`, not `对参数进行合法性校验`).
+   - Keep actors explicit and use active voice instead of subjectless clauses or vague `被` passives.
+   - Place conditions first (`如果……，`, `当……时，`, `仅当……时，`) and replace ambiguous bounds (`超过`, `以内`, `左右`) with explicit operators (`大于` / `> 10 MB`, `不少于` / `≥ 10 MB`, `不超过` / `≤ 10 MB`).
 
 ## Gotchas (Common Agent Mistakes)
 
