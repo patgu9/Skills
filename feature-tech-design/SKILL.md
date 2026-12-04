@@ -1,6 +1,6 @@
 ---
 name: feature-tech-design
-description: Use to write an incremental technical plan (`tech-design.md`) and `features.json` from an approved (or Track 1-Lite `IN_REVIEW`) product design, a zero-product-change high-risk fix or technical change (`product_design: "none"`), or a mid-build `v<n+1>` cascade. Skip for product discovery (`product-design`), system architecture (`architecture-design`), standalone low-risk bug fixes (`bugfix`), or code implementation (`implement-slice`).
+description: 'Use to write an incremental technical plan (`tech-design.md`) and `features.json` from an approved (or Track 1-Lite `IN_REVIEW`) product design, a zero-product-change high-risk fix or technical change (`product_design: "none"`), or a mid-build `v<n+1>` cascade. Skip for product discovery (`product-design`), system architecture (`architecture-design`), standalone low-risk bug fixes (`bugfix`), or code implementation (`implement-slice`).'
 ---
 
 # Feature Tech Design
