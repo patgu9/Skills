@@ -1,38 +1,34 @@
 # Product Design Review: $TITLE$
 
 - Design: [Product Design](product-design.md)
-- Questions: $Link product-design-questions.md if it exists; otherwise Not started.$
+- Questions: $Link product-design-questions.md, or Not started$
 
-<!-- Create when review begins. Follow [adversarial review](../references/adversarial-review.md) for the loop and required finding fields. Remove placeholders and comments. Use None for sections without records. Keep stable finding IDs and prior attempt records. -->
+<!-- Rules: ../references/adversarial-review.md | Create lazily when review begins; 1 attempt = 1 complete pass (max 3); keep keys, literals, IDs in ASCII; use None for empty sections. -->
 
 ## Current Review State
 
-- **Reviewed baseline:** $Exact design version and repository revision or retained snapshot.$
-- **Method and coverage:** $Independent reviewer or self-review, applicable criteria, reviewed areas, and gaps.$
-- **Attempts and completed reviews:** $Review attempts used out of 3; completed reviews. Report self-review separately; it does not count as an independent reviewer request.$
-- **Open findings and approval impact:** $Linked R IDs, blocking reasons, or None. State any incomplete coverage.$
+- **Reviewed baseline:** $Version + Git commit SHA (or uncommitted working tree)$
+- **Method and coverage:** $Independent reviewer or Self-review (with reason if independent unavailable), areas reviewed, and gaps$
+- **Attempts used (current Version):** $<n> of 3$
+- **Open findings and approval impact:** $Open R<n> IDs, unresolved blocking Q<n> IDs, blocking reasons, or None$
 
 ## Attempts
 
-### Attempt 1
+### v1 — Attempt 1
 
-- **Input and reviewer:** $Exact version and revision or snapshot, supporting evidence, date, reviewer identity, and independence.$
-- **Result and coverage:** $Completed / Failed / Timed out / Invalid output; criteria and areas reviewed, evidence references, and gaps.$
-- **Findings and next step:** $New, unresolved, and resolved R IDs, correction references, and next action or stop reason.$
-
-<!-- Repeat attempts without replacing prior entries. Every reviewer request counts, including a failed request. If only self-review occurred, replace the unused attempt block with a Self-review entry; report zero independent attempts. -->
+- **Input and reviewer:** $Version + Git commit SHA (or uncommitted working tree), date, reviewer identity, and method (Independent reviewer | Self-review)$
+- **Outcome and coverage:** $Passed | Changes required | Paused for Q<n> | Stopped at Attempt 3; areas reviewed and gaps$
+- **Findings and next step:** $New, open, and resolved R<n> IDs, linked Q<n>, and next action or stop reason$
 
 ## Findings
 
 ### R1
 
-- **State:** $OPEN / RESOLVED / EXCLUDED$
-- **Location:** $Design version and section or stable IDs.$
-- **Problem:** $Defect or unresolved question.$
-- **Basis:** $Evidence or counterexample.$
-- **Consequence:** $Effect on user goals, product behavior, observable results, understanding, or approval evidence.$
-- **Remedy:** $Product correction or question to answer. Link its Q record when clarification is needed.$
-- **Approval impact:** $Blocks approval: Yes / No, with reason.$
-- **History and verification:** $Attempt first raised, later attempts, corrections and affected revisions, and verification evidence. For RESOLVED, cite the supporting verification evidence. For EXCLUDED, cite the user's scope exclusion and its application to the design. Otherwise retain missing evidence and the next step.$
-
-<!-- Repeat findings with stable R IDs. A later attempt updates the same finding and retains its history. Do not copy Q answers here; link their records. -->
+- **State:** $OPEN | RESOLVED | EXCLUDED$
+- **Location:** $Version and section or stable IDs$
+- **Problem:** $Defect, bloat, untestable rule, or unresolved question$
+- **Basis:** $Evidence or counterexample$
+- **Consequence:** $Impact on user goals, behavior, testability, or approval$
+- **Remedy:** $Product fix or linked Q<n> needed$
+- **Approval impact:** $Blocks approval: Yes / No, with reason$
+- **History and verification:** $Attempt raised, later attempts, edits verified in product-design.md (or user exclusion reference)$

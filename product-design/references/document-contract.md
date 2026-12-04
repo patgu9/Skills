@@ -1,97 +1,89 @@
-# Design Doc contract
+# Product Design Contract
 
-This contract owns file placement, IDs, supporting files, versions, and approval states. The [template](../assets/design-doc-template.md) owns document layout; [discovery and specification workflow](discovery-methods.md) owns product decisions; [product review](adversarial-review.md) owns validation.
+This contract defines configuration, routing, layout, discovery, specification, deltas, phase splits, versions, approval, and mid-build sync. The [template](../assets/design-doc-template.md) defines document layout, and [Product review](adversarial-review.md) defines review rules.
 
-## Inputs
+## Configuration and Routing
 
-Accept a goal, available context and constraints, user answers, and any feedback on an existing product baseline. Discovery can start from an incomplete goal. Investigate available facts first and record unresolved questions through the [clarification protocol](discovery-methods.md#clarification-protocol).
+Before creating or revising docs, inspect `## Workflow Conventions` in `<project-root>/AGENTS.md` for these settings:
 
-For a continuation or revision request, read the existing artifacts and verify their versions and approval evidence. Missing, conflicting, or stale required inputs block dependent edits. Report what is missing and which sections are affected. Never reconstruct an approved baseline from memory.
-
-## Saving
-
-Save the Design Doc at `<project-root>/doc/YYYY-MM-DD-task-slug/product-design.md`. One product change uses one stable task directory across revisions.
-
-Before saving:
-
-1. Resolve `<project-root>` from project instructions and workspace context.
-2. Reuse the existing task directory when continuing or revising the same product change. If continuation vs. a new change remains unclear after inspecting `doc/`, ask the user.
-3. For a new change, name the task directory `YYYY-MM-DD-task-slug` using the start date and a short lowercase hyphenated English capability name. If another change already uses that directory name, append `-02`, `-03`, or the next unused suffix. Never overwrite unrelated files.
-
-Keep all artifacts for the change in the same task directory:
-
-| File | Purpose | Template |
+| Setting | Default | Rule |
 | --- | --- | --- |
-| `product-design.md` | Authoritative product intent, approach, scope, rules, and acceptance examples | [Design Doc](../assets/design-doc-template.md) |
-| `product-design-questions.md` | Open and resolved `Q<n>` records, assumption validation plans, and baseline history | [Questions and decisions](../assets/questions-template.md) |
-| `product-design-review.md` | Review attempts (`Attempt <n>`), findings (`R<n>`), remedies, and verification evidence | [Review record](../assets/review-template.md) |
+| `docs_root` | `doc` | Root folder under `<project-root>` for Git-tracked workflow docs |
+| `product_design_lang` | `zh` | Prose language for product docs (`zh` or `en`); explicit user overrides take precedence |
 
-When the first question or review record is needed, create `product-design-questions.md` or `product-design-review.md`. Do not create empty supporting files. In the Design Doc's **Supporting Records** line, link existing supporting files with relative paths and mark uncreated files `Not started`. Supporting files must link back to `[Product Design](product-design.md)`.
+- **Language and ASCII rules:** Write prose in `product_design_lang` using [Technical Writing](../../technical-writing/SKILL.md). Keep these elements in ASCII:
+  - Directory slugs and filenames (`product-design.md`, `product-design-questions.md`, `product-design-review.md`).
+  - Metadata keys (`Status`, `Version`, `Approval`, `Mode`, `Date`, `Stage`, `Baseline`, `Phase`, `Supporting Records`, `Shipped Date`, `Shipped Commit`), template section headings, table headers, and field labels.
+  - Literals (`DRAFT`, `IN_REVIEW`, `APPROVED`, `ARCHIVED`, `SUPERSEDED`, `OPEN`, `INVESTIGATING`, `WAITING`, `RESOLVED`, `UNKNOWN`, `EXCLUDED`, `Startup`, `Builder`, `v<n>`, `TBD`).
+  - Stable IDs (`SC<n>`, `F<n>`, `F<n>-AC<m>`, `F<n>-E<m>`, `Q<n>`, `R<n>`).
+- **Three-track routing:** Route low-risk bug fixes, copy edits, and behavior-preserving refactors to **Track 0 (`bugfix`)** unless discovery changes user-visible behavior. For small single-module `Low`-risk features (1–2 hours, zero architecture delta), use **Track 1-Lite** on `feat/<slug>`. Bring the compact doc (omitting **Approaches Considered** if one realistic option exists) to `Status: IN_REVIEW` with zero unresolved blocking `Q<n>` and zero blocking `R<n>`. Skip `product-design-review.md` if a clean self-review finds zero blockers. Hand that `IN_REVIEW` draft to `feature-tech-design` to draft `tech-design.md` and `features.json`. Request one combined human approval for both exact versions. Record the same approval evidence in both docs, then commit the approved baseline on `feat/<slug>`. If `feature-tech-design` escalates Track 1-Lite to Track 2, move drafts onto `plan/<slug>` (rename `feat/<slug>` or delete the empty branch), reset `product-design.md` to `DRAFT`, restore **Approaches Considered** (`≥ 2` options) and Track 2 `product-design-review.md`, and obtain standalone `APPROVED` before `architecture-design`. Route `Medium` or `High` risk work to **Track 2** on `plan/<slug>`.
+- **Downstream guarantee:** `product-design.md` is the product baseline guaranteeing stable `SC<n>`, `F<n>`, `F<n>-AC<m>`, and `F<n>-E<m>` IDs for downstream architecture, planning, build, review, quality assurance, and closeout. Keep internal architecture, structs, schemas, file trees, dynamic counts, and UI styling out of `product-design.md`.
+- **Workspace intake:** Read `AGENTS.md`, `<docs_root>/architecture/architecture.md`, active docs, and code before asking questions; skip `archive/` and `planned/` unless tracing a declared baseline. Verify existing versions and approval evidence before revising or splitting. If required inputs conflict or are missing, block dependent edits. Never reconstruct an approved baseline from memory.
 
-## Structure and content placement
+## Directory Layout and Supporting Files
 
-Unless the user supplies a replacement template, follow the exact heading order, metadata fields, and table columns in [design-doc-template.md](../assets/design-doc-template.md). Repeat only Feature blocks (`#### Feature <n> — $Capability Name$`). Only **Constraints** and **Boundaries and Dependencies** are optional. When saving, replace placeholders and remove instructional HTML comments.
+Isolate active work from queued phases and archived history using this hot/cold layout:
 
-Write the Design Doc and supporting files in English using [Technical Writing](../../technical-writing/SKILL.md). Keep conversation progress updates outside the saved files.
+| Path under `<project-root>/<docs_root>/` | Role | Lifecycle rule |
+| --- | --- | --- |
+| `active/<release-or-task-slug>/` | Hot — current work | Holds only the release, phase, or feature actively in progress |
+| `planned/<phase-slug>/` | Cold — queued phases | Holds later phases after a split; skip during routine coding until promoted to `active/` |
+| `archive/<release-or-task-slug>/` | Cold — completed or superseded | Holds shipped contracts (`ARCHIVED`) and split umbrella docs (`SUPERSEDED`) |
 
-| Section or file | Required content |
-| --- | --- |
-| **Glossary** | Domain terms and abbreviations, with one definition and boundary per concept |
-| **Problem Statement** | Actor, segment, situation, unmet need, workaround, consequences, evidence, and optional constraints |
-| **What Makes This Cool** | Concrete value over actual alternatives (including the status quo), with untested claims marked |
-| **Approaches Considered** | Comparison of at least two approaches by journey, value, effort (`S/M/L/XL`), risk (`Low/Medium/High`), and rejection reason |
-| **Recommended Approach** | **Recommendation**, **How It Works**, **Scope**, **Assumptions and Limits**, and **Next Action** |
-| **Success Criteria** | `SC<n>` table with desired outcome, pass condition, guardrails, and measurement context ([details](discovery-methods.md#define-success-criteria)) |
-| **Requirements (Feature blocks)** | User-valued capabilities containing **User Story**, **Rules** (`F<n>-AC<m>`), and **Key Examples** (`F<n>-E<m>`) |
-| `product-design-questions.md` | Full `Q<n>` records, assumption validation follow-up, and `Baseline and Feedback History` |
-| `product-design-review.md` | Review state, attempt logs, and `R<n>` findings with verification history |
+- **Saving and collisions:** Save new docs at `<project-root>/<docs_root>/active/<release-or-task-slug>/product-design.md` with a release slug (`v0.1`, `v1.0-stage-1`) or dated slug (`YYYY-MM-DD-task-slug`). If a folder already uses that slug, append `-02`, `-03`, or the next unused suffix; never overwrite unrelated files.
+- **Lazy supporting files:** Create `product-design-questions.md` ([template](../assets/questions-template.md)) on the first `Q<n>`, assumption validation, or baseline record. Create `product-design-review.md` ([template](../assets/review-template.md)) when Track 2 review begins, or in Track 1-Lite only if review finds blocking defects. Never create empty supporting files. Link existing files in **Supporting Records** (or mark `Not started`), and link back to `[Product Design](product-design.md)`.
+- **Template compliance:** Follow [design-doc-template.md](../assets/design-doc-template.md) section order, metadata keys, and columns; repeat only Feature blocks (`### Feature <n> — ...`). Only **Baseline**, **Phase**, **Constraints**, **Boundaries and Dependencies**, and (in Track 1-Lite) **Approaches Considered** are optional. Remove placeholders and HTML comments on save, and keep conversation logs outside saved docs.
 
-`product-design.md` must explain the current design without requiring readers to reconstruct discovery logs. Apply confirmed answers directly to `product-design.md`, and keep full question and review histories in the supporting files. Mark unresolved behavior or metrics in `product-design.md` as `TBD (Q<n>)` beside the affected item.
+## Discovery and Specification
 
-## Feature rules
+- **Clarification protocol (`Q<n>`):** Log material unknowns in `product-design-questions.md` with stable, non-reused `Q<n>` IDs (`OPEN`, `INVESTIGATING`, `WAITING`, `RESOLVED`, `UNKNOWN`, `EXCLUDED`). Ask 1 question by default (at most 3 independent questions per turn). Give options, tradeoffs, and a recommendation for decisions, and give concrete counterexamples (such as `https://example.com/a` vs. `https://example.com/a/`) for ambiguous boundaries.
+- **Applying answers:** Set answered items to `RESOLVED` and apply conclusions directly in `product-design.md`. For skipped or unknown items, set `UNKNOWN`, mark dependent text `TBD (Q<n>)`, and propose validation or scope exclusion. For dropped scope, set `EXCLUDED` and remove or defer the Feature. For reversed decisions, retain prior answers in `History`, reopen dependent questions, and update affected sections.
+- **Evidence, assumptions, and review links:** Record each answer before its basis and source, distinguishing reported experience, direct observation, stated intent, agent inference, and hypothetical cases. Track unverified material assumptions as `Fact to investigate` `Q<n>` records. State what to observe, the method, a non-invented disconfirming threshold, linked `SC<n>`, and decisions to reopen. If a review finding (`R<n>`) needs user clarification, link `Q<n>` and `R<n>` in both files. Answering `Q<n>` does not close `R<n>` until review verifies the edit.
+- **Mode (`Startup` vs. `Builder`):** **`Startup`** requires target-user pain evidence, current workarounds, switching friction, and measurable outcomes (separating stakeholder opinion from observed behavior). **`Builder`** accepts personal utility, learning, or a working demo without market sizing, revenue models, or customer interviews.
+- **Approaches and subtraction:** Anchor problems in a concrete event before proposing solutions. Compare at least two realistic approaches (including status quo or minimal change) by effort (`S/M/L/XL`) and risk (`Low/Medium/High`). Because agent coding makes adding features cheap, test scope against additive bloat. Prefer replacing, merging, or simplifying existing features (or safe automatic inference over config). Limit v1 to the smallest coherent set. Record removals, mergers, and deferrals with reasons in **Scope**.
+- **Workflow and `SC<n>`:** Write **How It Works** as a numbered end-to-end flow. Name actors, handoffs, failure and recovery paths, and linked `SC<n>` and `F<n>` IDs. For `Startup` quantitative `SC<n>`, state metric (numerator and denominator for rates), baseline, target, units, population, window, and verification method. Mark unknowns `TBD (Q<n>)`. If optimizing a primary metric can degrade another critical outcome, add a guardrail `SC<n>`. For `Builder`, an observable task completion or working demo is enough.
+- **Features, rules, and examples (`F<n>`):** Preserve stable `SC<n>`, `F<n>`, `F<n>-AC<m>`, and `F<n>-E<m>` IDs across revisions and phase splits; never reuse deleted IDs. Write each User Story in `value → role → action` order (`To <outcome>, as a <role>, I want to <capability>`) linked to `SC<n>`. State condition, actor, required behavior, units, exact inclusive or exclusive bounds, and separate exceptions in `F<n>-AC<m>`.
+- **Example testability and AI behavior:** Cover every `F<n>-AC<m>` with `≥ 1` `F<n>-E<m>` example across normal, both-sides boundary (`9 → 10` succeeds; `10 → 11` rejected), and rejection cases. Use the template table by default; for complex state, use inline narrative (`**F1-E1: <name>**` — `Related Rule` / `Given` / `When` / `Then`) without duplicating both. For AI or non-deterministic features, specify representative inputs, unacceptable outputs, and observable fallback or user-correction paths. Never promise accuracy targets without evaluation evidence.
 
-1. **User Story:** Use `value → role → action` order and link defined `SC<n>` IDs.
-2. **Stable IDs:** Number rules `F<n>-AC<m>` and examples `F<n>-E<m>`. Preserve existing IDs across revisions; never reuse deleted IDs.
-3. **Rule coverage:** Cover every `F<n>-AC<m>` rule with at least one `F<n>-E<m>` example. Each example must state concrete given facts, a when action or event, and an observable then outcome across normal, boundary, and exception cases.
-4. **Format:** Use the template's **Key Examples** table by default. If narrative examples are clearer for complex state, use the format below instead (do not duplicate both):
+## Multi-Version Deltas and Phase Splits
 
-```markdown
-**F1-E1: Scenario name**
-- **Related Rule:** F1-AC1
-- **Given:** Concrete context and input.
-- **When:** Business action or event.
-- **Then:** Observable result.
-```
+### Multi-Version Delta (`v1.0` → `v2.0`)
 
-## Supporting record rules
+1. Confirm the prior release is archived at `<docs_root>/archive/<previous-slug>/product-design.md` with `Status: ARCHIVED`.
+2. Set `Baseline: [product-design.md](../../archive/<previous-slug>/product-design.md) (<version>)`.
+3. Specify only new capabilities, changed rules (citing original IDs), and removed capabilities (with migration or deprecation impact). Never copy-paste unchanged prose from the archived release.
 
-### Question records
+### Architecture-Driven Phase Split
 
-Use [questions-template.md](../assets/questions-template.md) for `product-design-questions.md` and give each question a stable `### Q<n>` heading:
+When `architecture-design` or `feature-tech-design` splits a Product Design into N delivery phases:
 
-- Record the answer or finding before its basis and source (user turn, file path, or tool output).
-- Distinguish reported experience, direct observation, stated intent, agent inference, and hypothetical cases.
-- For `User decision` records, retain the options, tradeoffs, recommendation, and reason.
-- When a review finding (`R<n>`) requires user clarification, link `Q<n>` and `R<n>` in both files. Answering `Q<n>` does not close `R<n>` until verification confirms the resulting edit under [review rules](adversarial-review.md#record-and-approval).
+1. Confirm the umbrella doc and any `product-design-questions.md` or `product-design-review.md` are committed on `plan/<slug>` (commit them first if uncommitted) and record the umbrella's Git commit SHA. Set `Status: SUPERSEDED (Split into <phase slugs>)` and set `Supporting Records:` to `Pruned on archival (retained in Git history)`. Delete the tracked supporting files, move `product-design.md` to `<docs_root>/archive/<umbrella-slug>/`, and delete the empty `active/<umbrella-slug>/` folder.
+2. Create N phase docs (`<slug>-stage-1` .. `<slug>-stage-N`) preserving original `SC<n>`, `F<n>`, `F<n>-AC<m>`, and `F<n>-E<m>` IDs. Never renumber later phases back to `F1`.
+3. Set `Baseline: [product-design.md](../../archive/<umbrella-slug>/product-design.md) (<version>)` and `Phase: Stage <k> of <N>` in each phase doc.
+4. Place only the active phase in `<docs_root>/active/`. Queue later phases in `<docs_root>/planned/` at `Status: DRAFT` and `Approval: Pending`.
+5. Run a focused review pass to verify zero orphaned or duplicated `F<n>` items. Get explicit human approval (`Status: APPROVED`) for the active phase before downstream technical design starts.
 
-### Assumption validation
+## Versions, Approval, and Mid-Build Sync
 
-Keep each material assumption and its product impact concise in **Assumptions and Limits** inside `product-design.md`. Track unverified material assumptions as `Fact to investigate` `Q<n>` records in `product-design-questions.md`:
+- **Versioning and history:** Start at `Version: v1`. Increment `v<n>` only for substantive changes to a version already delivered for review or approval (typographic edits do not increment). Before changing a delivered version, log its prior baseline under `Baseline and Feedback History` in `product-design-questions.md` using its Git commit SHA (or `uncommitted working tree` for delivered `IN_REVIEW` drafts).
+- **Approval field:** Keep `Approval: Pending` when `Status` is `DRAFT` or `IN_REVIEW`. Set `Approval: <version> | <YYYY-MM-DD> | <human approver> | <evidence reference>` only after explicit human approval of that exact version.
+- **Status rules:**
+  - `DRAFT`: Discovery is incomplete, unresolved blocking `Q<n>` (`Blocks approval: Yes`, state not `RESOLVED` or `EXCLUDED`) remain, or approval-blocking `R<n>` remain open.
+  - `IN_REVIEW`: Required sections are complete, zero approval-blocking `R<n>` remain open, and zero unresolved blocking `Q<n>` remain.
+  - `APPROVED`: A human explicitly approved the current `Version`.
+  - `ARCHIVED`: The release or phase shipped and moved to `<docs_root>/archive/`.
+  - `SUPERSEDED`: The umbrella doc was split, cancelled before Build, or replaced and moved to `<docs_root>/archive/`.
+- **Git branch and baseline commits:**
+  - Never edit docs on protected branches (`main`, `master`, `develop`, `release/*`). Use `plan/<slug>` for Track 2 planning (including deltas and phase splits), `feat/<slug>` for Track 1-Lite, and the active task branch (`feat/<slug>`) for mid-build sync.
+  - Commit each `APPROVED` baseline (`docs(product): approve product-design v<n> for <slug>`) so `Baseline and Feedback History` SHAs stay reachable. Never push or merge without explicit user approval.
+  - Merge `plan/<slug>` into the base branch with `--no-ff` or fast-forward (never squash) so intermediate baselines and deleted supporting files stay in Git history.
+  - **Cancelled-plan exit:** If a merged Track 2 plan is cancelled before Build, branch `chore/cancel-<slug>`. Set `Status: SUPERSEDED (Cancelled — <reason>)` on `product-design.md` (and `tech-design.md` if present). Set `Supporting Records:` to `Pruned on archival (retained in Git history)`. Confirm Git tracking and delete supporting logs, move contracts to `<docs_root>/archive/<slug>/`, update `architecture.md` `## Delivery Phases` if present, and delete the empty active folder. If the cancelled plan already merged a `PLANNED` `INV-<n>` or `ADR-NNN`, route its retirement or superseding to `architecture-design`.
 
-1. **Evidence / Validation Status:** State what to observe, how to observe it, the disconfirming result or threshold (never invented), and linked `SC<n>` IDs.
-2. **Follow-up:** Name the decisions and `SC<n>` or `F<n>` IDs to reopen if the assumption fails, plus the next validation action.
+### Mid-Build Sync Rule
 
-## Versions and approval evidence
+If technical design, build, review, or quality assurance changes user-visible behavior, rules, boundaries, or scope inside an active task:
 
-- Start at `Version: v1`. Increment `v<n>` (`v2`, `v3`, ...) only when substantive changes alter a version already delivered for review or approval. Work in progress keeps its current version number; typographic edits alone do not increment the version.
-- Before modifying a delivered version, save its snapshot at `history/product-design/v<n>.md` in the task directory (unless already saved in an accessible git commit). Log the revision reason under `Baseline and Feedback History` in `product-design-questions.md`.
-- Keep `Approval: Pending` while `Status` is `DRAFT` or `IN_REVIEW`.
-- Set `Approval: <version> | <YYYY-MM-DD> | <human approver> | <evidence reference>` only after the user explicitly approves that exact version.
-
-## Status and approval
-
-- **`DRAFT`:** Discovery is incomplete, open questions block core behavior, or review findings remain unresolved.
-- **`IN_REVIEW`:** All required sections are complete, review passed with no approval blockers, and the document is ready for user confirmation.
-- **`APPROVED`:** The user explicitly approved the current `Version`.
-
-Open issues about core users, scope, or required behavior block `IN_REVIEW` and `APPROVED` unless the user excludes that scope (`EXCLUDED`). If material changes occur after approval, save the prior baseline snapshot and increment `Version`. Then reset `Status: DRAFT` and `Approval: Pending`, and re-run review before requesting approval.
+1. Never ship code that disagrees with active `product-design.md`.
+2. Log the previous approved Git commit SHA and increment `Version`.
+3. Update only affected `SC<n>`, `F<n>`, `F<n>-AC<m>`, or `F<n>-E<m>` items. Log the trigger (`Tech constraint`, `Build change`, `QA finding BUG<n>`, `Production feedback`, or `User scope change`) in `product-design-questions.md`.
+4. Reset `Status: DRAFT` and `Approval: Pending`. Re-verify changed sections and get explicit human approval before downstream `tech-design.md` and `features.json` cascade.

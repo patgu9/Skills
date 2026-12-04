@@ -1,92 +1,85 @@
-## Design Doc : $TITLE$
+# Product Design: $TITLE$
 
 - Status: DRAFT
 - Version: v1
 - Approval: Pending
-- Mode: $Startup or Builder$
+- Mode: $Startup | Builder$
 - Date: $YYYY-MM-DD$
 - Stage: Think
+- Baseline: $Optional: [product-design.md](../../archive/<slug>/product-design.md) (v1); omit line if none$
+- Phase: $Optional: Stage <k> of <N>; omit line if single-phase$
+- Supporting Records: $Relative links to product-design-questions.md and product-design-review.md, or Not started$
 
-- **Supporting Records:** $Relative links to product-design-questions.md and product-design-review.md when they exist; otherwise mark each as Not started.$
+<!-- Prose: product_design_lang (default zh). Keep keys, headings, table headers, literals, and IDs in ASCII. -->
 
-<!-- Follow the [document contract](../references/document-contract.md) for saving, structure, versions, and approval. Use [Technical Writing](../../technical-writing/SKILL.md) for wording. Replace placeholders and remove comments. Omit only optional fields. -->
-
-### Glossary
-
-<!-- Step 1: Define unfamiliar domain terms and abbreviations. Keep one term per concept. -->
+## Glossary
 
 | Term | Definition |
-|-----|-----|
-| $Domain term or unfamiliar abbreviation$ | $Meaning and boundaries in this design$ |
+| --- | --- |
+| $Domain term or abbreviation$ | $Meaning and boundary in this design$ |
 
-### Background
+## Background
 
-#### Problem Statement
+### Problem Statement
 
-$State the actor, target segment, situation, and selected unmet need or aspiration. Explain the desired outcome and any relevant workflow, workaround, and consequences. Include the context readers need to assess this choice.$
+$Actor, segment, trigger event, unmet need, current workaround, and consequences.$
 
-- **Evidence:** $Describe reported experience, observations, or data. Link sources. Distinguish stated intent and agent inference. Mark hypothetical cases and missing evidence.$
-- **Constraints (optional):** $State time, resource, platform, or business limits that affect the decision.$
+- **Evidence:** $Observations, reported experience, or data with sources; mark inferences and hypotheticals.$
+- **Constraints (optional):** $Time, resource, platform, or business limits.$
 
-#### What Makes This Cool
+### What Makes This Cool
 
-$Describe the value compared with actual alternatives, including the current approach. For Startup: concrete benefits and relevant differentiation. For Builder: an experience worth trying. Mark untested claims.$
+$Concrete value over existing alternatives (including status quo); mark untested claims.$
 
-### Solution Design
+## Solution Design
 
-#### Approaches Considered
-
-<!-- Step 2: Compare at least two meaningful ways to achieve the same goal. Follow [approach comparison](../references/discovery-methods.md#compare-approaches). -->
+### Approaches Considered
 
 | Approach | Core Idea and Benefits | Main Costs and Risks |
-|-----|-----|-----|
-| A: $Way to achieve the user goal$ | $Describe the user journey, trigger, behavior change, value, and reuse$ | $Effort: S/M/L/XL. Risk: Low/Medium/High. Drawbacks. If not selected: reason$ |
-| B: $Different way to achieve the same goal$ | $Describe the different user journey, trigger, behavior change, value, and reuse$ | $Effort: S/M/L/XL. Risk: Low/Medium/High. Drawbacks. If not selected: reason$ |
+| --- | --- | --- |
+| A: $Realistic option A$ | $Journey, trigger, behavior change, value, reuse$ | $Effort: S/M/L/XL; Risk: Low/Medium/High; drawbacks; rejection reason if not chosen$ |
+| B: $Realistic option B$ | $Journey, trigger, behavior change, value, reuse$ | $Effort: S/M/L/XL; Risk: Low/Medium/High; drawbacks; rejection reason if not chosen$ |
 
-#### Recommended Approach
+### Recommended Approach
 
-**Recommendation:** $Name the chosen approach. Explain why it serves the goal, the relevant strategic tradeoff, and retained complexity. If the decision is unresolved, mark it as pending.$
+**Recommendation:** $Chosen approach, strategic tradeoff, and retained complexity (or Pending).$
 
-**How It Works:** $Number the end-to-end workflow steps. For each step, name the actor, action, and observable result. Include the trigger, handoffs between actors, how the product reaches users, and shared dependencies where relevant. Link SC and Feature IDs.$
+**How It Works:** $Numbered end-to-end flow: trigger, actor, action, handoffs, failure/recovery paths, observable result, and linked SC<n> / F<n> IDs.$
 
-**Scope:** $State the initial audience and smallest useful outcome. List included Feature IDs. State exclusions or deferrals and their reasons. Include the costs of future changes where relevant.$
+**Scope:** $Initial audience, included F<n> IDs, removals/mergers/simplifications (or None), and explicit deferrals with reasons.$
 
 **Assumptions and Limits:**
 
-$State only current premises, material assumptions, and limits needed to understand this design. State unresolved product effects and approval blockers briefly, with links to Q or R records. Use None if there are no material assumptions or limits.$
+$Material assumptions, limits, and unresolved approval blockers with Q<n> / R<n> links (or None).$
 
-**Next Action:** $Give one concrete action and its observable result in one short sentence. For Startup: validate demand or a critical assumption. For Builder: try a usable outcome. Recommend the action without implementing it.$
+**Next Action:** $One concrete action and its observable result.$
 
-#### Success Criteria
-
-<!-- Step 3: Follow [define Success Criteria](../references/discovery-methods.md#define-success-criteria). Builder may use an observable task or demonstration instead of numerical targets. -->
+### Success Criteria
 
 | ID | Desired Outcome and Pass Condition | Measurement Context and Method |
-|-----|-----|-----|
-| SC1 | $State the outcome and pass condition. For quantitative goals: metric definition, baseline, target, and units. Link TBDs to open questions$ | $State the observed population, time window, and verification method. Explain how to obtain missing baselines$ |
+| --- | --- | --- |
+| SC1 | $Outcome, pass condition, metric (numerator/denominator), baseline, target, units, or Builder demo; link TBDs to Q<n>$ | $Eligible population, window, verification method, and guardrails$ |
 
-### Requirements
+## Requirements
 
-<!-- Step 3: Repeat Features with stable IDs. Follow [Feature rules](../references/document-contract.md#feature-rules) for User Story order, rule coverage, boundaries, exceptions, and examples. -->
+### Feature 1 — $Capability Name$
 
-#### Feature 1 — $Capability Name$
+#### User Story
 
-##### User Story
-
-> In order to $achieve a specific value or behavioral outcome$,
+> To $achieve a specific outcome$,
 > as a $specific role$,
-> I want to $perform a specific capability$.
+> I want to $use a specific capability$.
 
-- **Related Success Criteria:** $Defined SC IDs.$
-- **Boundaries and Dependencies (optional):** $Limits or prerequisites for this Feature.$
+- **Related Success Criteria:** $SC<n> IDs$
+- **Boundaries and Dependencies (optional):** $Limits or prerequisites$
 
-##### Rules
+#### Rules
 
-- **F1-AC1:** $State the condition, actor, and required behavior. State exceptions separately. Give units where relevant. State whether boundaries are inclusive or exclusive where relevant.$
+- **F1-AC1:** $Condition, actor, required behavior, units, inclusive/exclusive bounds; state exceptions separately.$
 
-##### Key Examples
+#### Key Examples
 
 | Example | Related Rule | Given: Context / Input | When: Action / Event | Then: Expected Outcome |
-|-----|-----|-----|-----|-----|
-| F1-E1: $Scenario name$ | F1-AC1 | $Concrete data and state$ | $Business action$ | $Observable outcome$ |
-| F1-E2: $Boundary or exception$ | F1-AC1 | $Facts that establish the boundary$ | $Business action$ | $Observable outcome and what stays unchanged where relevant$ |
+| --- | --- | --- | --- | --- |
+| F1-E1: $Normal case$ | F1-AC1 | $Concrete state and input$ | $Business action$ | $Observable outcome$ |
+| F1-E2: $Boundary or rejection$ | F1-AC1 | $Boundary or invalid state$ | $Business action$ | $Observable outcome and unchanged state$ |
