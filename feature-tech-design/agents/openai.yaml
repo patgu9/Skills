@@ -1,4 +1,0 @@
-interface:
-  display_name: "Feature Tech Design"
-  short_description: "Plan incremental slices, risk tiers, and features.json"
-  default_prompt: "Use $feature-tech-design to write a delta-only tech-design.md and features.json from the approved product-design.md and architecture.md."

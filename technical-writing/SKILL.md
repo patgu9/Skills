@@ -1,6 +1,7 @@
 ---
 name: technical-writing
-description: Use to draft, tighten, or review technical docs or Skill instructions in Google Technical Writing and 80% ASD-STE100 style. Skip for creative writing, marketing copy, or code-only changes.
+disable-model-invocation: true
+description: Manual invocation only (`/technical-writing`) or explicit file-path reference from another skill; never auto-trigger from topic matching. Drafts, tightens, or reviews technical docs and Skill instructions in Google Technical Writing and 80% ASD-STE100 style.
 ---
 
 # Technical Writing
