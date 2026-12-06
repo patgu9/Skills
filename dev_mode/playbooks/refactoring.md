@@ -4,7 +4,10 @@ Change code structure while external observable behavior stays identical. If you
 
 ## Optional context checks
 
-When module history or invariants are unclear, run [the how skill](../../how/SKILL.md) and [the why skill](../../why/SKILL.md) before you start.
+Load extra skills before you pin behavior only when gaps block scope or design:
+
+- If refactor scope or acceptance bounds are vague, run [the reframe skill](../../reframe/SKILL.md), [the sharpen skill](../../sharpen/SKILL.md), or [the in-your-own-words skill](../../in-your-own-words/SKILL.md).
+- When module history or invariants are unclear, run [the how skill](../../how/SKILL.md), [the why skill](../../why/SKILL.md), or [the recall skill](../../recall/SKILL.md).
 
 ## Pin behavior and design boundaries
 

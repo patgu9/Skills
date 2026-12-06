@@ -8,6 +8,7 @@ If the change modifies only 1 or 2 files and has an obvious shape, skip this pla
 
 Collect missing context before you write the plan:
 
+- When the goal, domain terms, or acceptance bounds are unclear, load [the reframe skill](../../reframe/SKILL.md), [the sharpen skill](../../sharpen/SKILL.md), or [the in-your-own-words skill](../../in-your-own-words/SKILL.md) on demand.
 - For unfamiliar modules, load [the how skill](../../how/SKILL.md), [the why skill](../../why/SKILL.md), or [the recall skill](../../recall/SKILL.md) on demand.
 - If user-visible work lacks product bounds, run [the product-design skill](../../product-design/SKILL.md) first.
 - Settle open empirical forks through [the prototype playbook](prototype.md) before you freeze the plan. Ask the user only about product or preference calls that no experiment can settle.
