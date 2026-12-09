@@ -1,0 +1,19 @@
+# Repository rules
+
+Run this check locally after every skill or playbook edit (CI wiring is pending while no `.github/workflows/` exists):
+
+```bash
+python3 scripts/check_skills.py
+```
+
+## Rule enforcement table
+
+Pair every rule with what enforces it. When a correction repeats an unenforced rule, promote it to the highest working level via [correct/SKILL.md](correct/SKILL.md) in the same change. Drop a rule once Level 1 architecture makes the mistake impossible.
+
+| Rule | Enforced by | Level |
+| --- | --- | --- |
+| Every relative Markdown link and `#heading` anchor must resolve to an existing file and heading | `python3 scripts/check_skills.py --rule links` | 2 (Lint) |
+| Every `*/SKILL.md` must have valid YAML frontmatter, double-quoted `description:`, allowed keys, and `name == <parent-dir>` | `python3 scripts/check_skills.py --rule frontmatter` | 2 (Lint) |
+| Only `pangu/SKILL.md` may auto-trigger; every other `*/SKILL.md` must set `disable-model-invocation: true` | `python3 scripts/check_skills.py --rule auto-trigger` | 2 (Lint) |
+| Every playbook in `pangu/playbooks/*.md` must be listed under `### Playbooks (pick one)` in `pangu/SKILL.md` | `python3 scripts/check_skills.py --rule catalog` | 2 (Lint) |
+| Keep each cross-cutting workflow policy in one anchored owner file and link to it from playbooks instead of restating it inline | Single-owner structure (`judgment call` for short router summaries) | 1 / 4 |

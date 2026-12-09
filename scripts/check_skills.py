@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+"""Repository invariant checker for Skills.
+
+Enforces:
+  - links: relative Markdown links and GitHub-style #heading anchors resolve.
+  - frontmatter: every */SKILL.md has valid YAML frontmatter, quoted description,
+    allowed keys, and name == <parent-dir>.
+  - auto-trigger: only pangu/SKILL.md may omit 'disable-model-invocation: true'.
+  - catalog: every pangu/playbooks/*.md is listed in pangu/SKILL.md.
+
+Run locally and in CI with:
+    python3 scripts/check_skills.py
+"""
+
+from __future__ import annotations
+
+import argparse
+import difflib
+import json
+import pathlib
+import re
+import sys
+from collections import defaultdict
+
+ALLOWED_FRONTMATTER_KEYS = {"name", "description", "disable-model-invocation"}
+IGNORED_DIRS = {".git", ".tmp", "node_modules", "__pycache__"}
+LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)")
+HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$")
+FENCE_RE = re.compile(r"^(`{3,}|~{3,})")
+
+
+def github_slug(heading: str) -> str:
+    text = re.sub(r"`([^`]*)`", r"\1", heading)
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    text = text.strip().lower()
+    text = re.sub(r"[^\w\s-]", "", text)
+    text = re.sub(r"\s+", "-", text)
+    return text
+
+
+def iter_markdown_files(root: pathlib.Path) -> list[pathlib.Path]:
+    files: list[pathlib.Path] = []
+    for path in sorted(root.rglob("*.md")):
+        if any(part in IGNORED_DIRS for part in path.relative_to(root).parts):
+            continue
+        files.append(path)
+    return files
+
+
+def extract_anchors(path: pathlib.Path) -> list[str]:
+    anchors: list[str] = []
+    counts: dict[str, int] = defaultdict(int)
+    in_fence: str | None = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m_fence = FENCE_RE.match(line.strip())
+        if m_fence:
+            marker = m_fence.group(1)
+            if in_fence is None:
+                in_fence = marker[0] * len(marker)
+            elif line.strip().startswith(in_fence[0] * len(in_fence)):
+                in_fence = None
+            continue
+        if in_fence is not None:
+            continue
+        m_head = HEADING_RE.match(line)
+        if m_head:
+            base = github_slug(m_head.group(1))
+            if not base:
+                continue
+            idx = counts[base]
+            counts[base] += 1
+            anchors.append(base if idx == 0 else f"{base}-{idx}")
+    return anchors
+
+
+def strip_inline_code(line: str) -> str:
+    return re.sub(r"`[^`]*`", "", line)
+
+
+def check_links(root: pathlib.Path, md_files: list[pathlib.Path]) -> list[str]:
+    errors: list[str] = []
+    anchor_map: dict[pathlib.Path, list[str]] = {
+        f.resolve(): extract_anchors(f) for f in md_files
+    }
+    all_rel_paths = [str(f.relative_to(root)) for f in md_files]
+
+    for md in md_files:
+        rel_md = str(md.relative_to(root))
+        is_template = "assets" in md.relative_to(root).parts and md.name.endswith("-template.md")
+        in_fence: str | None = None
+        for lineno, raw_line in enumerate(md.read_text(encoding="utf-8").splitlines(), start=1):
+            m_fence = FENCE_RE.match(raw_line.strip())
+            if m_fence:
+                marker = m_fence.group(1)
+                if in_fence is None:
+                    in_fence = marker[0] * len(marker)
+                elif raw_line.strip().startswith(in_fence[0] * len(in_fence)):
+                    in_fence = None
+                continue
+            if in_fence is not None:
+                continue
+
+            line = strip_inline_code(raw_line)
+            for match in LINK_RE.finditer(line):
+                target_raw = match.group(1)
+                if (
+                    target_raw.startswith(("http://", "https://", "mailto:", "t3-thread://"))
+                    or "<" in target_raw
+                    or ">" in target_raw
+                ):
+                    continue
+
+                if "#" in target_raw:
+                    path_part, frag = target_raw.split("#", 1)
+                else:
+                    path_part, frag = target_raw, None
+
+                if is_template and path_part and "/" not in path_part and frag is None:
+                    continue
+
+                target_path = md.resolve() if not path_part else (md.parent / path_part).resolve()
+                if not target_path.exists():
+                    suggestion_pool = all_rel_paths
+                    try:
+                        rel_guess = str(target_path.relative_to(root.resolve()))
+                    except ValueError:
+                        rel_guess = path_part
+                    closest = difflib.get_close_matches(rel_guess, suggestion_pool, n=3, cutoff=0.4)
+                    hint = (
+                        f"Closest existing file(s): {closest}."
+                        if closest
+                        else "Create the target file or remove the stale link."
+                    )
+                    errors.append(
+                        f"[BROKEN_LINK] {rel_md}:{lineno}: target '{target_raw}' does not exist. "
+                        f"Fix: update link in {rel_md}:{lineno}. {hint}"
+                    )
+                    continue
+
+                if frag is not None:
+                    valid_anchors = anchor_map.get(target_path, [])
+                    if frag not in valid_anchors:
+                        closest = difflib.get_close_matches(frag, valid_anchors, n=3, cutoff=0.4)
+                        target_rel = str(target_path.relative_to(root.resolve()))
+                        hint = (
+                            f"Use one of: {['#' + c for c in closest]}"
+                            if closest
+                            else f"Available anchors in {target_rel}: {['#' + a for a in valid_anchors[:8]]}"
+                        )
+                        errors.append(
+                            f"[BROKEN_ANCHOR] {rel_md}:{lineno}: anchor '#{frag}' not found in '{path_part or rel_md}'. "
+                            f"Fix: update anchor in {rel_md}:{lineno}. {hint}"
+                        )
+    return errors
+
+
+def parse_frontmatter(skill_md: pathlib.Path, root: pathlib.Path) -> tuple[dict[str, tuple[int, str]], list[str]]:
+    rel = str(skill_md.relative_to(root))
+    lines = skill_md.read_text(encoding="utf-8").splitlines()
+    errors: list[str] = []
+    fields: dict[str, tuple[int, str]] = {}
+
+    if not lines or lines[0].strip() != "---":
+        errors.append(
+            f"[FRONTMATTER_MISSING] {rel}:1: missing opening '---' YAML frontmatter delimiter. "
+            f"Fix: add YAML frontmatter (name, description, disable-model-invocation) at {rel}:1."
+        )
+        return fields, errors
+
+    closing_idx: int | None = None
+    for i in range(1, len(lines)):
+        if lines[i].strip() == "---":
+            closing_idx = i
+            break
+
+    if closing_idx is None:
+        errors.append(
+            f"[FRONTMATTER_UNCLOSED] {rel}:1: missing closing '---' frontmatter delimiter. "
+            f"Fix: add closing '---' line after frontmatter keys in {rel}."
+        )
+        return fields, errors
+
+    for i in range(1, closing_idx):
+        lineno = i + 1
+        raw = lines[i]
+        if not raw.strip():
+            continue
+        m = re.match(r"^([a-zA-Z0-9_-]+)\s*:\s*(.*)$", raw)
+        if not m:
+            errors.append(
+                f"[FRONTMATTER_SYNTAX] {rel}:{lineno}: invalid frontmatter line '{raw}'. "
+                f"Fix: use single-line 'key: value' syntax in {rel}:{lineno} (see pangu/SKILL.md:1-4)."
+            )
+            continue
+        key, val = m.group(1), m.group(2).strip()
+        if key not in ALLOWED_FRONTMATTER_KEYS:
+            errors.append(
+                f"[FRONTMATTER_KEY] {rel}:{lineno}: unsupported key '{key}'. "
+                f"Fix: use only {sorted(ALLOWED_FRONTMATTER_KEYS)} in {rel}:{lineno}."
+            )
+        if key in fields:
+            errors.append(
+                f"[FRONTMATTER_DUPLICATE] {rel}:{lineno}: duplicate key '{key}'. "
+                f"Fix: remove duplicate '{key}' line in {rel}:{lineno}."
+            )
+        fields[key] = (lineno, val)
+
+    return fields, errors
+
+
+def check_frontmatter_and_autotrigger(
+    root: pathlib.Path,
+    skill_files: list[pathlib.Path],
+    run_frontmatter: bool,
+    run_autotrigger: bool,
+) -> list[str]:
+    errors: list[str] = []
+    auto_triggered: list[str] = []
+
+    for skill_md in skill_files:
+        rel = str(skill_md.relative_to(root))
+        expected_name = skill_md.parent.name
+        fields, parse_errs = parse_frontmatter(skill_md, root)
+        if run_frontmatter:
+            errors.extend(parse_errs)
+
+            if "name" not in fields:
+                errors.append(
+                    f"[FRONTMATTER_NAME] {rel}:1: missing 'name:' key. "
+                    f"Fix: add 'name: {expected_name}' in {rel} frontmatter."
+                )
+            else:
+                lineno, raw_name = fields["name"]
+                clean_name = raw_name.strip().strip('"').strip("'")
+                if clean_name != expected_name:
+                    errors.append(
+                        f"[FRONTMATTER_NAME] {rel}:{lineno}: frontmatter name '{clean_name}' does not match "
+                        f"directory '{expected_name}/'. Fix: set 'name: {expected_name}' in {rel}:{lineno} "
+                        f"(or rename directory '{expected_name}/' to '{clean_name}/')."
+                    )
+
+            if "description" not in fields:
+                errors.append(
+                    f"[FRONTMATTER_DESC] {rel}:1: missing 'description:' key. "
+                    f"Fix: add double-quoted 'description: \"...\"' in {rel} frontmatter."
+                )
+            else:
+                lineno, raw_desc = fields["description"]
+                if not (raw_desc.startswith('"') and raw_desc.endswith('"') and len(raw_desc) >= 2):
+                    errors.append(
+                        f"[FRONTMATTER_UNQUOTED] {rel}:{lineno}: 'description' must be double-quoted to prevent "
+                        f"': ' YAML parse errors. Fix: wrap the value in double quotes at {rel}:{lineno} "
+                        f"(description: \"...\")."
+                    )
+                else:
+                    try:
+                        parsed = json.loads(raw_desc)
+                        if not isinstance(parsed, str) or not parsed.strip():
+                            raise ValueError("empty description")
+                    except (json.JSONDecodeError, ValueError) as exc:
+                        errors.append(
+                            f"[FRONTMATTER_YAML] {rel}:{lineno}: malformed quoted description ({exc}). "
+                            f"Fix: escape inner double quotes as '\\\"' in {rel}:{lineno}."
+                        )
+
+            if "disable-model-invocation" in fields:
+                lineno, raw_dmi = fields["disable-model-invocation"]
+                if raw_dmi != "true":
+                    errors.append(
+                        f"[FRONTMATTER_DMI] {rel}:{lineno}: expected 'disable-model-invocation: true', "
+                        f"got '{raw_dmi}'. Fix: set 'disable-model-invocation: true' or remove the line in {rel}:{lineno}."
+                    )
+
+        if run_autotrigger:
+            dmi = fields.get("disable-model-invocation")
+            if not (dmi and dmi[1] == "true"):
+                auto_triggered.append(rel)
+
+    if run_autotrigger:
+        extra = [p for p in auto_triggered if p != "pangu/SKILL.md"]
+        if extra:
+            errors.append(
+                f"[AUTO_TRIGGER] Only 'pangu/SKILL.md' may auto-trigger; found extra auto-triggered skill(s): "
+                f"{extra}. Fix: add 'disable-model-invocation: true' to frontmatter in {', '.join(extra)}."
+            )
+
+    return errors
+
+
+def check_catalog(root: pathlib.Path) -> list[str]:
+    errors: list[str] = []
+    pangu_skill = root / "pangu" / "SKILL.md"
+    playbooks_dir = root / "pangu" / "playbooks"
+    if not pangu_skill.exists() or not playbooks_dir.exists():
+        return errors
+
+    pangu_text = pangu_skill.read_text(encoding="utf-8")
+    for pb in sorted(playbooks_dir.glob("*.md")):
+        expected_ref = f"(playbooks/{pb.name})"
+        if expected_ref not in pangu_text:
+            errors.append(
+                f"[CATALOG_MISSING] pangu/playbooks/{pb.name}: playbook is not listed in pangu/SKILL.md. "
+                f"Fix: add a row linking '{expected_ref}' under '### Playbooks (pick one)' in pangu/SKILL.md."
+            )
+    return errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Validate Skills repository invariants.")
+    parser.add_argument(
+        "root",
+        nargs="?",
+        default=str(pathlib.Path(__file__).resolve().parent.parent),
+        help="Repository root directory (defaults to parent of scripts/).",
+    )
+    parser.add_argument(
+        "--rule",
+        choices=["all", "links", "frontmatter", "auto-trigger", "catalog"],
+        action="append",
+        help="Run only selected rule(s). Defaults to 'all'.",
+    )
+    args = parser.parse_args(argv)
+
+    root = pathlib.Path(args.root).resolve()
+    rules = set(args.rule or ["all"])
+    run_all = "all" in rules
+
+    md_files = iter_markdown_files(root)
+    skill_files = sorted(root.glob("*/SKILL.md"))
+
+    errors: list[str] = []
+    if run_all or "frontmatter" in rules or "auto-trigger" in rules:
+        errors.extend(
+            check_frontmatter_and_autotrigger(
+                root,
+                skill_files,
+                run_frontmatter=(run_all or "frontmatter" in rules),
+                run_autotrigger=(run_all or "auto-trigger" in rules),
+            )
+        )
+    if run_all or "links" in rules:
+        errors.extend(check_links(root, md_files))
+    if run_all or "catalog" in rules:
+        errors.extend(check_catalog(root))
+
+    if errors:
+        print(f"FAIL: {len(errors)} issue(s) found in {root}")
+        for err in errors:
+            print(f"  - {err}")
+        return 1
+
+    print(f"PASS: {len(skill_files)} skills and {len(md_files)} markdown files validated cleanly in {root}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
