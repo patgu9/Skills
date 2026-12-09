@@ -6,7 +6,7 @@ Skip this playbook for obvious 1-to-2-file changes and route to [architect](../.
 
 ## Gather required context
 
-- Run [product-design](../../product-design/SKILL.md) first if user-visible work lacks settled bounds.
+- Run [product-design](../../product-design/SKILL.md#when-to-run-and-status-values) first only when its narrow triggers apply.
 - Settle open empirical forks through [prototype](prototype.md) before freezing the plan. If `prototype` returns `inconclusive` or `no executable fork`, hold the plan and ask or rescope.
 - Ask the user only about product or preference calls no experiment can settle.
 

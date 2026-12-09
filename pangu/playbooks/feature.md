@@ -4,7 +4,7 @@ Build a new capability through five gates. The main thread owns design, diff rev
 
 ## Gate 1. Product contract
 
-Run [product-design](../../product-design/SKILL.md) first if user-visible interactions, core flows, or external contracts change without a settled contract. Skip it for small non-interactive features with clear scope or settled contracts.
+Run [product-design](../../product-design/SKILL.md#when-to-run-and-status-values) first only when its narrow triggers apply. Otherwise skip straight to Gate 2 and settle any reversible external surface and Pre-ship outcome checks in `architect`.
 
 ## Gate 2. Architecture
 
@@ -14,7 +14,7 @@ Complete [architect](../../architect/SKILL.md) before anyone writes code, even f
 
 1. Record the 4-item Throughput Checkpoint from [agent-dispatch](../../agent-dispatch/SKILL.md) and update it at phase boundaries.
 2. Assign code-coupled edits to one `implementation` owner. Reserve parallel fan-out for disjoint files or independent workstreams.
-3. Have a prerequisite `implementation` or `test` worktree worker commit any zero-logic shared types, unimplemented starter stubs, or test helpers with the scaffolding override in [the worker rules](../worker.md) keeping suites green. Review and integrate to `HEAD`.
+3. Sequence any zero-logic shared types, compile-only starter stubs, or test helpers per [architect](../../architect/SKILL.md#sequence-foundations-and-hand-off) and [tdd](../../tdd/SKILL.md#proof-by-change-type) (separate prerequisite worker for parallel fan-out; first commit inside a single-owner slice).
 
 ## Gate 4. Implement with TDD
 
@@ -27,8 +27,8 @@ Dispatch `implementation` worktree workers with `Worker Rules` under [tdd](../..
 ## Gate 5. Integrate and verify
 
 1. Inspect `git log -p` in the main thread for TDD commit order, small verifiable commits, and diff quality.
-2. Finish via [pangu](../SKILL.md)'s shared delivery sequence: integrate reviewed commits onto the task's working branch (create one from trunk when a PR is planned) and run [verify](../../verify/SKILL.md) on the real runtime channel. Escalate contested designs to [interrogate](../../interrogate/SKILL.md) inside `verify` Step 5. Enter [ship](../../ship/SKILL.md) only when delivery is requested after `PASS` or `PASS+NOTES`.
+2. Finish via [pangu](../SKILL.md)'s shared delivery sequence: integrate reviewed commits onto the task's working branch (create one from trunk when a PR is planned) and run [verify](../../verify/SKILL.md) on the real runtime channel (which also handles `interrogate` escalation in Step 5 and `safe` worktree cleanup in Step 6). Enter [ship](../../ship/SKILL.md) only when delivery is requested after `PASS` or `PASS+NOTES`.
 
 ## Report the outcome
 
-Include what you built, each design choice with reason, a tradeoffs table if multiple alternatives were weighed, the Throughput Checkpoint, and any open decisions or follow-ups.
+Include what you built, each design choice with reason, a tradeoffs table if multiple alternatives were weighed, the phase-updated Throughput Checkpoint, any `Assumed default (TBD):` entries, and any open decisions or follow-ups.

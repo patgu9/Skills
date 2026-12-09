@@ -27,6 +27,7 @@ Route worker work by task type:
 | `code-hygiene` Pass 2 comment and style-suppression deletion | `delegate_task`, `role: "review"`, `isolation: "worktree"` | Zero application-logic edits. |
 | `interrogate` throwaway reproduction probes | `delegate_task`, `role: "review"`, `isolation: "worktree"` | Throwaway probes stay in the adversary worktree and are never integrated. |
 | `prototype` throwaway `.tmp/` variants | `delegate_task`, `role: "implementation"` or `"design"`, `isolation: "shared"` | Disjoint `.tmp/<variant>` directories only. Tracked edits are forbidden. |
+| Short zero-mutation API/SDK/hardware constraint probes | Main thread during `architect`, or `isolation: "worktree"` / self-cleaned `/tmp` probe during `verify` | Inline (`swift -`, `python -c`) or `/tmp` check only. Zero repo or git state mutations; no multi-variant `prototype` ceremony required. |
 | Local read-only file inspection (no MCP, network, shell, or cross-vendor need) | Runtime's native read-only exploration subagent, when available on parent provider | Some harnesses block MCP and network in this sandbox. |
 | Read-only lookup needing MCP (`t3_thread_read`, `pull_request_*`), network, shell, git, cross-vendor routing, or no native role | `delegate_task`, `role: "research"`, `isolation: "shared"` | Use for thread, PR, and forge lookups. |
 | `arena` runners, `arena` judges, `verify` single or swarm lanes | `delegate_task`, `mode: "async"` | Pick distinct vendor families when available. |
@@ -88,7 +89,10 @@ Assign code-coupled work to one owner. Reserve fan-out for slices with independe
 
 ## Snapshot uncommitted changes
 
-Worktrees start from `HEAD` and omit uncommitted edits. When a workflow (`code-hygiene` or `interrogate`) runs on uncommitted in-scope edits not ready to keep as a commit:
+Worktrees start from `HEAD` and omit uncommitted edits.
+
+- **Out-of-scope uncommitted user edits on the main checkout.** Never touch, revert, or stage unrelated user files. When the main checkout sits on trunk with unrelated dirty files, avoid dragging those edits onto a new feature branch or running `isolation: "shared"` reviewers over a dirty tree: integrate reviewed commits on a clean branch/worktree (or explicitly exclude the unrelated paths and use `isolation: "worktree"` for verification lanes).
+- **Uncommitted in-scope edits (`code-hygiene` or `interrogate`).** When a workflow runs on uncommitted in-scope edits not ready to keep as a commit:
 
 1. Audit scope across staged, unstaged, and untracked paths. Exclude unrelated edits.
 2. If an in-scope file mixes user-staged unrelated hunks, isolate only in-scope hunks or ask the user to stash or commit unrelated hunks first.
@@ -99,10 +103,10 @@ Worktrees start from `HEAD` and omit uncommitted edits. When a workflow (`code-h
 
 ## Worktree handoff and stall recovery
 
-1. Integrate prerequisite worker commits (types, contracts, failing tests, scripts) to `HEAD` before launching parallel `isolation: "worktree"` workers. Never create child checkouts with shell commands.
-2. Require every worktree writer to commit verified edits and return `branch`, `worktree_path`, and `base_sha..head_sha`.
+1. Integrate prerequisite worker commits (types, contracts, failing tests, scripts) to `HEAD` before launching parallel `isolation: "worktree"` workers (for single-owner slices, see [architect](../architect/SKILL.md#sequence-foundations-and-hand-off)). Never create child checkouts with shell commands.
+2. Require every worktree writer to commit verified edits directly on the T3-prepared worktree branch (do not create extra `git checkout -b` branches unless explicitly directed) and return `branch`, `worktree_path`, and `base_sha..head_sha`.
 3. Review `git diff <base_sha>..<head_sha>` and `git log -p` in the main thread.
 4. Integrate accepted commits and re-verify the integrated head.
-5. Prune stale worktrees safely with [the worktree cleanup playbook](../pangu/playbooks/worktree-cleanup.md).
+5. Before final handback, audit and prune this task's confirmed `safe` integrated worker worktrees and temporary branches with [the worktree cleanup playbook](../pangu/playbooks/worktree-cleanup.md) so completed tasks do not leak stale worktrees.
 
 Judge worker liveness by observable side effects (commits, file updates, log growth). Cancel a stalled worker with `task_cancel` and launch at most one replacement carrying prior state and failure reason.

@@ -10,7 +10,16 @@ Write a plain-language, example-driven product contract at `doc/<slug>/product-d
 
 ## When to run and status values
 
-Run this skill on explicit product-design requests, or when work adds or alters user-visible interactions, core flows, or external contracts (UI flows, CLI semantics, public APIs, billing, permissions, key state transitions) without settled bounds. Skip it for small non-interactive features with clear scope, bug fixes, pure refactors, performance work, copy tweaks, or contracts with an accepted status below.
+Keep this gate narrow so engineering work does not stall on abstract documentation. Run `product-design` **only** when at least one necessary condition holds:
+
+1. **Explicit request.** The user invokes `/product-design` or asks for a PRD, product spec, or product-direction exploration.
+2. **Open product direction or v1 scope.** The user states a problem, idea, or greenfield/major user-facing goal where *whether to build*, *which user journey to adopt*, *v1 boundaries*, or *success criteria* are genuinely open.
+3. **Hard-to-reverse policy, multi-step UX, or public contract.** The change introduces or alters billing, quotas, pricing, SLAs, permissions/privacy/consent boundaries, multi-step interactive user journeys (e.g., 4+ states or user-facing recovery paths), or breaking/public external APIs with external consumers where wrong defaults are costly to reverse.
+
+**Skip `product-design` and go straight to [architect](../architect/SKILL.md)** for:
+
+- Directed engineering features whose goal is clear—even when they add reversible user-facing surfaces such as additive CLI flags, env vars, config knobs, JSON telemetry fields, or OS/hardware integrations (settle those surfaces, `Assumed default (TBD):` edge defaults, and Pre-ship outcome checks concisely in `architect`).
+- Small non-interactive features, bug fixes, pure refactors, performance work, copy tweaks, or work already covered by an accepted contract below.
 
 | Status | Meaning and downstream rule |
 | --- | --- |

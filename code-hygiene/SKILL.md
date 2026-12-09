@@ -21,13 +21,15 @@ Use the caller's named files or diff range, or default to `git diff <merge-base>
 
 ## Pass 1. Subtract bloat and AI slop
 
-Route cleanup edits to an `implementation` worktree worker under [the agent-dispatch skill](../agent-dispatch/SKILL.md) and [the tdd skill](../tdd/SKILL.md) (keep existing suites green without fabricating Red tests), then integrate accepted commits to `HEAD`:
+Inspect the diff for dead code, unused imports, unreachable branches, single-caller pass-through layers, unused compatibility paths, speculative defensive guards, and stray debug prints. If none are present, record `Pass 1: clean (no edits needed)` without spawning a no-op worker. Otherwise route cleanup edits to an `implementation` worktree worker under [the agent-dispatch skill](../agent-dispatch/SKILL.md) and [the tdd skill](../tdd/SKILL.md) (keep existing suites green without fabricating Red tests), then integrate accepted commits to `HEAD`:
 
 - Delete dead code, unused imports, unreachable branches, single-caller pass-through layers, unused compatibility paths, speculative defensive guards, and stray debug prints.
 - Delete unrelated edits only when confirmed to belong to the current agent run. Never delete or revert unrelated user edits or hunks.
 - Migrate every caller and delete legacy internal APIs in the same change. Leave no compatibility shims unless an external contract requires one.
 
 ## Pass 2. Run a non-author comment and suppression audit
+
+Skip Pass 2 **only** when the diff adds or modifies zero comments and zero lint, type, compiler, or analyzer suppressions (record `Pass 2: EXEMPT (no added or modified comments or suppressions)`). Whenever any comment or suppression is added or modified, Pass 2 is mandatory and must never be folded into a read-only `verify` Step 4 review lane.
 
 Dispatch a fresh non-author reviewer with `delegate_task` (`role: "review"`, `isolation: "worktree"`) under [the agent-dispatch skill](../agent-dispatch/SKILL.md).
 

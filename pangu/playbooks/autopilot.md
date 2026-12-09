@@ -19,7 +19,7 @@ A request to state a plan is not a go to run or merge. PRs outside the approved 
 Split work into atomic, verifiable units ordered riskiest unknown first:
 
 1. Open the decision log with [decision-log](../../decision-log/SKILL.md) (`decisions.tsv`, or `.audit/<slug>.tsv` for parallel efforts) and pass that resolved path to downstream handoffs.
-2. Run [product-design](../../product-design/SKILL.md) in `unattended` mode when user-visible flows or external contracts are unsettled, tagging reversible choices `Assumed default (TBD)`.
+2. Run [product-design](../../product-design/SKILL.md#when-to-run-and-status-values) in `unattended` mode only when its narrow triggers apply, tagging reversible choices `Assumed default (TBD)`. Otherwise settle reversible surfaces and Pre-ship outcome checks in `architect`.
 3. Run [architect](../../architect/SKILL.md) before every `feature` unit and cross-boundary change. Escalate contested designs to [arena](../../arena/SKILL.md).
 4. Assign disjoint file sets to parallel workstreams.
 5. Branch independent PRs off trunk. Stack only when a PR depends on a lower PR. Restack upper agent-owned non-shared branches locally using [ship](../../ship/SKILL.md#transplant-a-stacked-branch), pushing only under `publish-pr` (never push under `local-only`).

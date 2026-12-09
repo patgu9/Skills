@@ -11,7 +11,7 @@ Settle data structures, types, signatures, testable boundaries, and module layou
 ## When this gate applies
 
 - After [the product-design skill](../product-design/SKILL.md), before implementation starts.
-- Before every [feature](../pangu/playbooks/feature.md), including small features that skip `product-design`.
+- Before every [feature](../pangu/playbooks/feature.md), including directed engineering features that skip `product-design`.
 - Before any `bug-fix`, `refactoring`, or `perf-forensics` change that crosses a module boundary.
 - Whenever a change alters shared state or needs a testable seam for [the tdd skill](../tdd/SKILL.md).
 
@@ -23,7 +23,7 @@ Settle data structures, types, signatures, testable boundaries, and module layou
 
 ## Design types and boundaries
 
-Delegate broad read-only tracing under [the agent-dispatch skill](../agent-dispatch/SKILL.md). Complete these steps in the main thread:
+Delegate broad read-only tracing under [the agent-dispatch skill](../agent-dispatch/SKILL.md). Short, zero-mutation throwaway API/SDK/hardware probes (e.g., inline `swift -`, `python -c`, or `/tmp` checks that never touch tracked files or git state) are allowed here to verify platform constraints before locking signatures, without invoking the full multi-variant [prototype](../pangu/playbooks/prototype.md) playbook. Complete these steps in the main thread:
 
 1. Trace every affected module, caller, external boundary, and dominant access pattern. When `doc/<slug>/product-design.md` exists, read its `- Status:`, `SC<n>`, `F<n>-AC<m>`, `F<n>-E<m>`, and **Assumptions and limits** first. Require a committed contract at `HEAD` with an accepted status and zero blocking functional `TBD` per [the product-design skill](../product-design/SKILL.md). Treat legacy `SC<n>` rows without a `Check window` column as `Pre-ship` until classified.
 2. Define core domain types and data structures before logic. Use state machines, discriminated unions, lookup tables, typed models, reducers, or indexes where access patterns require them.
@@ -58,6 +58,7 @@ End the upfront gate with a short handoff containing:
 - Chosen module boundary and test seam for [the tdd skill](../tdd/SKILL.md).
 - Every file in scope.
 - Active `Assumed default (TBD):` entries from `doc/<slug>/product-design.md` and `decisions.tsv` (when active) to carry through `tdd`, `verify`, and [ship](../ship/SKILL.md), or `None`.
+- When `product-design` was skipped on a feature with user-facing surface (CLI flags, env vars, JSON keys, or default/fallback policies): list that settled surface inline, tag any unconfirmed edge default `Assumed default (TBD): <value>, <reason>`, and name **1 to 3 falsifiable Pre-ship outcome checks** proving the user's core goal on the real channel (not merely initialization smoke tests) for [verify](../verify/SKILL.md) Step 3.
 
 ## Sequence foundations and hand off
 
@@ -65,9 +66,9 @@ For a behavior-preserving refactor, hand off the **design-only** decision first 
 
 For features and non-refactor changes:
 
-1. Delegate `architect`-scoped dead-code removal, shared types, interface contracts, unimplemented starter stubs, test helpers, and CI checks to a prerequisite `implementation` or `test` worktree worker under [the agent-dispatch skill](../agent-dispatch/SKILL.md). Include zero behavior logic and state the scaffolding override per [the worker rules](../pangu/worker.md) so existing suites stay green. Keep each commit single-purpose.
-2. Review prerequisite commits in the main thread and integrate them to `HEAD` before parallel workers start.
-3. Hand off signatures, test seam, and file scope to the calling playbook (`feature`, `bug-fix`, `refactoring`, or `perf-forensics`). Require [tdd](../tdd/SKILL.md) and [verify](../verify/SKILL.md) before [ship](../ship/SKILL.md).
+1. **Prerequisite scaffolding.** When **multiple parallel workers** will share new types, stubs, or helpers, delegate `architect`-scoped dead-code removal, shared types, interface contracts, compile-only starter stubs, test helpers, and CI checks to a prerequisite `implementation` or `test` worktree worker under [the agent-dispatch skill](../agent-dispatch/SKILL.md). Include zero behavior logic, avoid lint-banned placeholders (such as `todo!()` under `-D warnings`), and state the scaffolding override per [the worker rules](../pangu/worker.md) so existing suites stay green. Review and integrate those single-purpose commits to `HEAD` before parallel workers start.
+2. **Single-owner sequential slices.** When one `implementation` worker owns a sequential slice, skip the separate prerequisite worker round-trip and let that worker commit compile-only zero-logic scaffolding as its first commit (`scaffold -> red -> green`) inside its worktree when needed for strongly-typed compilation.
+3. Hand off signatures, test seam, file scope, and Pre-ship outcome checks (when `product-design` was skipped) to the calling playbook (`feature`, `bug-fix`, `refactoring`, or `perf-forensics`). Require [tdd](../tdd/SKILL.md) and [verify](../verify/SKILL.md) before [ship](../ship/SKILL.md).
 
 ## Stay involved during implementation
 

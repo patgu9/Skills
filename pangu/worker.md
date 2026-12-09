@@ -17,11 +17,11 @@ Follow the change-type proof table in [the tdd skill](../tdd/SKILL.md#proof-by-c
 Redact secrets, tokens, credentials, and private data from commands and output before handing off. Include:
 
 - Every command run, its raw redacted output, and every changed file path.
-- For worktree writers: `branch`, `worktree_path`, and `base_sha..head_sha`.
+- For worktree writers: commit directly on the branch T3 prepared for your worktree (do not run `git checkout -b` to create extra local branches unless your kickoff explicitly names one), and return `branch`, `worktree_path`, and `base_sha..head_sha`.
 
 ## Pull requests
 
-When your kickoff directs you to open or update a PR, follow [the ship skill](../ship/SKILL.md) plus these worker-only rules:
+Skip this entire section on non-PR tasks (do not emit a `PR n/a` final line). When your kickoff directs you to open or update a PR, follow [the ship skill](../ship/SKILL.md) plus these worker-only rules:
 
 - Never call `watch_pull_request`, even when a brief mentions babysitting.
 - Open the PR ready unless your kickoff specifies a draft.
