@@ -23,6 +23,7 @@ Match the TDD proof to the change type.
 | `architect` or `feature` prerequisite scaffolding | Zero-logic shared types, interface contracts, compile-only starter stubs (avoiding lint-banned placeholders like `todo!()`), test helpers, and `architect`-scoped dead-code removal keep existing suites green with an explicit kickoff override. May be a separate prerequisite worker (for parallel fan-out) or Commit 1 (`scaffold -> red -> green`) inside a single-owner slice. |
 | `verify-infra` helper and driver scripts | Live `Doctor` plus feature-drive proof (Mode 1), or failing-then-passing drive or unit test proof (Mode 2), with an explicit kickoff override. |
 | `code-hygiene` deletions | Dead-code, comment, or style-suppression subtractions keep existing suites green with an explicit kickoff override. |
+| Compiler, linter, or cross-platform static-check fix (zero behavior change) | Reproduce the failing compiler/linter diagnostic (e.g., target-specific clippy or type check) as the Red receipt—no fabricated runtime test required when the diagnostic cannot fail at runtime—then commit the minimal Green fix with the passing check receipt and an explicit kickoff override. |
 | Throwaway `.tmp/` prototype | Fully exempt from TDD only inside isolated `.tmp/` under [the prototype playbook](../pangu/playbooks/prototype.md). Never move `.tmp/` code into tracked paths. |
 
 ## Cycle rules

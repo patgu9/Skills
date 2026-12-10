@@ -17,13 +17,14 @@ Keep these duties in the main thread:
 - Judge or hand-graft `arena` drafts.
 - Record the Throughput Checkpoint before multi-step or parallel dispatch.
 - Integrate reviewed worker commits to `HEAD`, checking line-by-line diffs and TDD commit order.
+- Optionally apply and commit a **trivial review or `code-hygiene` Pass 1 fix** directly on a clean task working branch (≤ 5 changed lines, zero behavior or architecture change — e.g. deleting an unused dependency or fixing a single compiler/lint warning) when a fresh non-author verifier still verifies the resulting `HEAD`. Keep all substantive edits in isolated worktree workers.
 - Control irreversible boundaries: force-pushes to shared branches, data deletion, deploys, unasked merges, and external messages.
 
 Route worker work by task type:
 
 | Task | Tool and mode | Notes |
 | --- | --- | --- |
-| Production and test code edits (including prerequisite types, stubs, helpers, failing tests) | `delegate_task`, `role: "implementation"` or `"test"`, `isolation: "worktree"` | Covers 100% of tracked code edits, except the three narrow cases below. |
+| Production and test code edits (including prerequisite types, stubs, helpers, failing tests) | `delegate_task`, `role: "implementation"` or `"test"`, `isolation: "worktree"` | Covers all substantive tracked code edits; only trivial ≤ 5-line zero-behavior review/hygiene fixes on a clean task branch (verified by a fresh non-author verifier) and the narrow cases below are exempt. |
 | `code-hygiene` Pass 2 comment and style-suppression deletion | `delegate_task`, `role: "review"`, `isolation: "worktree"` | Zero application-logic edits. |
 | `interrogate` throwaway reproduction probes | `delegate_task`, `role: "review"`, `isolation: "worktree"` | Throwaway probes stay in the adversary worktree and are never integrated. |
 | `prototype` throwaway `.tmp/` variants | `delegate_task`, `role: "implementation"` or `"design"`, `isolation: "shared"` | Disjoint `.tmp/<variant>` directories only. Tracked edits are forbidden. |
@@ -39,13 +40,13 @@ Route worker work by task type:
   - Parse `<providerInstanceId>:<model> @ <effort>` on the first `:` and `@`: set `target.providerInstanceId`, `target.model`, and map `<effort>` to the exact reasoning option key reported by `orchestrator_capabilities` for that model (`reasoningEffort`, `thought_level`, `thinking`, `effort`, etc.). Omit `target.options` when `@ <effort>` is omitted or the model exposes no reasoning option.
   - For `inherit-parent` or `auto`, omit `target.providerInstanceId`, `target.model`, and `target.options` so the worker runs on the parent thread's model and settings.
   - Map workflows to config roles: `feature` / `refactoring` → `feature, refactoring`; `bug-fix` → `bug-fix`; `perf-forensics` → `perf-forensics`; `research` / `prototype` → `research, prototype`; `code-hygiene` → `code-hygiene`; `verify` → `verify` (single verifier picks the first entry whose vendor family differs from the implementation author; swarm lanes spread across distinct entries in list order); `arena` → `arena runners` and `arena cross-judge pool` (first entry whose vendor family differs from the parent; `inherit-parent`/`auto` never judges); `interrogate` → `interrogate`; `decision-log` → `decision-log` (first entry whose vendor family differs from the parent; `inherit-parent`/`auto` never audits).
-- Pick enabled providers with `canRunChildTask: true` (and `canRunCrossProviderChildTask: true` for cross-provider calls). Pass exact valid keys in `target.options` and match reasoning level to task difficulty: when unconfigured, use the role baselines in [setup](../setup/SKILL.md#3-budget-map-and-confirm) clamped to each model's valid non-`off` options, never auto-selecting above `xhigh` (`max`/`ultra` require explicit user configuration or request). Panel seats keep their listed level; non-panel roles may step down for trivial work or up one step (capped at `xhigh`) only for unusually subtle work or after a failed attempt.
+- Pick enabled providers with `canRunChildTask: true` (and `canRunCrossProviderChildTask: true` for cross-provider calls). Pass exact valid keys in `target.options` and match reasoning level to task difficulty: when unconfigured, use the default `large` baselines (`feature, refactoring` / `bug-fix` / `perf-forensics`: `xhigh`; `verify` / `arena` / `interrogate` / `decision-log`: `high`; `research, prototype` / `code-hygiene`: `medium`; full table in [setup](../setup/SKILL.md#3-budget-map-and-confirm)) clamped to each model's valid non-`off` options, never auto-selecting above `xhigh` (`max`/`ultra` require explicit user configuration or request). Panel seats keep their listed level; non-panel roles may step down for trivial work or up one step (capped at `xhigh`) only for unusually subtle work or after a failed attempt.
 - Never reuse a rejected model slug. Refresh `orchestrator_capabilities`, pick another valid slug in the same vendor family or omit `target.model` (unless the user pinned a model, in which case report unavailability without switching), and report the fallback.
 - Report every missing model or vendor family. Never substitute another vendor silently or mislabel a same-vendor review as cross-vendor.
 - Pick distinct enabled vendor families for cross-vendor panels (`arena`, `interrogate`, `verify`, `decision-log`), preferring one flagship per family (Google, Anthropic, OpenAI, DeepSeek).
 - Cap async waves at 4 to 6 concurrent workers (2 or 3 workers are valid when fewer independent lanes exist).
 - Wait reactively for completion notifications. Never poll `task_status`. Cancel unneeded runs with `task_cancel`.
-- Start a fresh `delegate_task` for every new review, re-check, fix round, retry, or next queue item. Never use `t3_thread_send` for delegate reviews. Forward the original brief, later directives, prior findings, and prior branch, redacting any secrets, tokens, or credentials from prior receipts first.
+- Start a fresh `delegate_task` for every new review, re-check, fix round, retry, or next queue item. Never use `t3_thread_send` for delegate reviews. Forward the original brief, later directives, prior findings, prior branch, and any exact environment variables, flags, or toolchain invocations a prior verifier used to reproduce a failing check (redacting any secrets, tokens, or credentials from prior receipts first).
 
 ## Worker rules and kickoff contract
 
@@ -58,7 +59,7 @@ Read <abs-path>/pangu/worker.md before anything else.
 2. Never auto-trigger pangu or spawn nested subagents unless directed.
 3. Follow Red-before-Green TDD for every production code edit.
 4. Meet stated acceptance checks with no speculative refactors or weakened assertions.
-5. Block on failing checks at this head, real user bugs, or missing required runtime dependencies or verification prerequisites (returning BLOCKED).
+5. Return ISSUES on failing checks at this head or proven in-scope bugs; return BLOCKED only on missing required runtime dependencies, permissions, or verification prerequisites (naming the exact blocker). Report pre-existing unreached base bugs in one line.
 6. Return real command receipts, changed paths, and (for worktree writers) branch, worktree_path, and base_sha..head_sha.
 7. Never call a tool that prompts the human, never call watch_pull_request, and pause only for deploys, data deletion, force-pushes to shared branches, unasked merges, or external messages.
 ```
@@ -96,6 +97,7 @@ Assign code-coupled work to one owner. Reserve fan-out for slices with independe
 Worktrees start from `HEAD` and omit uncommitted edits.
 
 - **Out-of-scope uncommitted user edits on the main checkout.** Never touch, revert, or stage unrelated user files. When the main checkout sits on trunk with unrelated dirty files, avoid dragging those edits onto a new feature branch or running `isolation: "shared"` reviewers over a dirty tree: integrate reviewed commits on a clean branch/worktree (or explicitly exclude the unrelated paths and use `isolation: "worktree"` for verification lanes).
+- **Confirmed in-scope uncommitted user edits at task start.** When existing unstaged or staged edits are confirmed in scope for `feature`, `refactoring`, or `bug-fix`, commit them onto the task's working branch (or explicitly include them in the first baseline commit) before launching parallel worktree workers, so early worktrees do not build or lint against stale `HEAD` files.
 - **Uncommitted in-scope edits (`code-hygiene` or `interrogate`).** When a workflow runs on uncommitted in-scope edits not ready to keep as a commit:
 
 1. Audit scope across staged, unstaged, and untracked paths. Exclude unrelated edits.

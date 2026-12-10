@@ -12,7 +12,7 @@ Route every non-trivial development task to one active stage or playbook. Load c
 - **First reply.** Restate the user's goal and smallest target outcome in plain words. Proceed on reversible steps without asking permission.
 - **On-demand requirement deepening.** When domain terms, problem framing, or acceptance bounds are unclear on any task type, load [reframe](../reframe/SKILL.md), [sharpen](../sharpen/SKILL.md), or [in-your-own-words](../in-your-own-words/SKILL.md). When invoked inside `pangu` or `product-design`, continue with the rewritten prompt instead of stopping.
 - **On-demand context rebuilding.** When existing architecture, design history, or recent threads are unclear on any task type, load [how](../how/SKILL.md), [why](../why/SKILL.md), [teach](../teach/SKILL.md), or [recall](../recall/SKILL.md).
-- **Single-row playbook selection and reset.** Match one row in the **Playbooks** table below and read only that file. Never bulk-load unselected playbooks. Load **Stages** only when the active playbook reaches that gate. When the user shifts goals or says "new task", drop the old playbook and pick a new row.
+- **Single-row playbook selection and reset.** Match one row in the **Playbooks** table below and read only that file. Never bulk-load unselected playbooks. Load **Stages** only when the active playbook reaches that gate. When the user shifts goals or says "new task", drop the old playbook and pick a new row. When a `refactoring` task also introduces a new public API, FFI boundary, or concurrent state machine, keep `refactoring` as the primary playbook for existing code while applying [architect](../architect/SKILL.md) Pre-ship checks and [verify](../verify/SKILL.md) risk gates to the newly introduced surface.
 
 ## Core invariants
 

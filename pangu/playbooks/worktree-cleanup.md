@@ -10,7 +10,7 @@ Reclaim disk space and remove stale git worktrees without destroying active runs
    - Path, branch or detached `HEAD`, disk size, and age.
    - Tracked uncommitted edits (`wip:N`) and untracked files (`untracked:N`).
    - Ignored entries via `git -C <path> ls-files --others --ignored --exclude-standard --directory`. Inspect ignored directories for user files (`.env*`, local DBs, saved test or verification evidence) rather than assuming `target/` or `.venv/` hold only caches. Never mark a worktree `safe` if ignored contents or ownership are uncertain.
-   - Merge status against the target base branch (default trunk, or explicit `<base-ref>`). Because `git branch --merged` misses squash merges, verify squash-merged PRs via `pull_request_read` or patch-id and compare the PR's `headSha` against the worktree's `HEAD`. Keep the worktree whenever `headSha` is unavailable.
+   - Merge status against the target base branch (default trunk, or explicit `<base-ref>`). Because `git branch --merged` misses squash merges and cherry-picked worker branches, verify squash-merged PRs via `pull_request_read` or patch-id (comparing the PR's `headSha` against the worktree's `HEAD`), and verify cherry-picked worker branches by matching `git patch-id` or `git cherry <base-ref> <worker-branch>` before marking them integrated. Keep the worktree whenever integration cannot be confirmed.
 4. **Assign one bucket:**
    - `safe`: clean tracked state, zero `untracked:N`, zero ignored user or evidence files, merged or superseded, and not in use.
    - `verify-usage`: recent activity, unknown owner, uncertain ignored contents, or unavailable PR `headSha`.
@@ -34,7 +34,7 @@ Follow the hard pause line in [pangu](../SKILL.md):
 
 ## Prune confirmed worktrees
 
-1. Under cleanup reservation, recheck usage plus tracked, untracked, and ignored files right before removing each path (`git worktree remove` deletes ignored files recursively even without `--force`). Run `git worktree remove <path>` without `--force` for `safe` worktrees. Pass `--force` only after explicit user approval for a `wip:N` or `untracked:N` worktree.
+1. Under cleanup reservation, recheck usage plus tracked, untracked, and ignored files right before removing each path (`git worktree remove` deletes ignored files recursively even without `--force`). Run `git worktree remove <path>` without `--force` for `safe` worktrees. Pass `--force` only after explicit user approval for a `wip:N` or `untracked:N` worktree. Delete integrated local worker branches with `git branch -d` (use `git branch -D` only after confirming every commit on a cherry-picked or squash-merged branch is present on `<base-ref>`).
 2. If a leftover directory remains, verify its path matches the pre-removal `git worktree list --porcelain` snapshot verbatim and is not the main checkout. Delete it automatically only if empty. Otherwise inventory remaining files and get approval first.
 3. Preview metadata cleanup with `git worktree prune --dry-run --verbose`. Run `git worktree prune` only if every candidate is confirmed safe. Skip it if any candidate is unconfirmed, retained, or on an unmounted volume. Confirm branch refs survive.
 4. Re-run `git worktree list` and the same fixed-unit `df -m` (or `df -k`) on every affected volume.

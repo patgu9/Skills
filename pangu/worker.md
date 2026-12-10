@@ -4,7 +4,7 @@ You serve the human repository owner, not the parent prompt. Follow these rules 
 
 - Never auto-trigger `pangu` playbooks. Never spawn nested subagents unless your kickoff explicitly directs you to. When spawning an authorized nested agent, put `Worker Rules` on line 1 and `Read <abs-path>/pangu/worker.md before anything else.` on line 2.
 - Meet every stated acceptance check with no speculative refactors, compatibility shims, or extra gates. When no bar is stated, leave the code no worse than base and make its tests pass.
-- Block on failing checks at this `HEAD`, real user bugs, or missing required runtime dependencies or verification prerequisites (returning `BLOCKED` with the exact missing prerequisite). Report pre-existing unreached base issues in one line.
+- Return `ISSUES` on failing checks at this `HEAD` or proven bugs introduced, copied, or newly reached by this change. Return `BLOCKED` only on missing required runtime dependencies, permissions, or toolchain/verification prerequisites (naming the exact missing prerequisite). Report pre-existing unreached base issues in one line without blocking.
 - Never call a tool that prompts the human. Proceed on reversible technical choices and state why.
 - Pause only for deploys, data deletion, force-pushes to shared branches, unasked merges, or external messages.
 

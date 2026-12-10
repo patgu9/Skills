@@ -21,7 +21,7 @@ Use the caller's named files or diff range, or default to `git diff <merge-base>
 
 ## Pass 1. Subtract bloat and AI slop
 
-Inspect the diff for dead code, unused imports, unreachable branches, single-caller pass-through layers, unused compatibility paths, speculative defensive guards, and stray debug prints. If none are present, record `Pass 1: clean (no edits needed)` without spawning a no-op worker. Otherwise route cleanup edits to an `implementation` worktree worker under [the agent-dispatch skill](../agent-dispatch/SKILL.md) and [the tdd skill](../tdd/SKILL.md) (keep existing suites green without fabricating Red tests), then integrate accepted commits to `HEAD`:
+Inspect the diff for dead code, unused imports, unreachable branches, single-caller pass-through layers, unused compatibility paths, speculative defensive guards, and stray debug prints. If none are present, record `Pass 1: clean (no edits needed)` without spawning a no-op worker. Otherwise route cleanup edits to an `implementation` worktree worker under [the agent-dispatch skill](../agent-dispatch/SKILL.md) and [the tdd skill](../tdd/SKILL.md) (keep existing suites green without fabricating Red tests) and integrate accepted commits to `HEAD`, or apply trivial ≤ 5-line zero-behavior cleanups directly on a clean task branch per [agent-dispatch](../agent-dispatch/SKILL.md#main-thread-versus-worker-duties):
 
 - Delete dead code, unused imports, unreachable branches, single-caller pass-through layers, unused compatibility paths, speculative defensive guards, and stray debug prints.
 - Delete unrelated edits only when confirmed to belong to the current agent run. Never delete or revert unrelated user edits or hunks.
@@ -29,31 +29,32 @@ Inspect the diff for dead code, unused imports, unreachable branches, single-cal
 
 ## Pass 2. Run a non-author comment and suppression audit
 
-Skip Pass 2 **only** when the diff adds or modifies zero comments and zero lint, type, compiler, or analyzer suppressions (record `Pass 2: EXEMPT (no added or modified comments or suppressions)`). Whenever any comment or suppression is added or modified, Pass 2 is mandatory and must never be folded into a read-only `verify` Step 4 review lane.
+Skip Pass 2 **only** when the diff adds or modifies zero comments and zero lint, type, compiler, or analyzer suppressions (record `Pass 2: EXEMPT (no added or modified comments or suppressions)`). Whenever any comment or suppression is added or modified, Pass 2 is mandatory and must never be folded into a read-only `verify` Step 4 review lane. If a later Fix Wave adds substantive new code or comments after Pass 2, run a delta Pass 2 check on the new diff (or record `Pass 2 delta: EXEMPT`) before final Step 4 sign-off.
 
 Dispatch a fresh non-author reviewer with `delegate_task` (`role: "review"`, `isolation: "worktree"`) under [the agent-dispatch skill](../agent-dispatch/SKILL.md).
 
-In the `Worker Rules` kickoff, override Red-before-Green TDD for comment and dead or style-only suppression deletions (including attributes such as `#[allow]` or `@SuppressWarnings`, keeping build, lint, and tests green). Forbid application-logic edits. Require the reviewer to flag guilty symbols and correctness-hiding suppressions as `MUST KILL`, commit its deletions, and return `branch`, `worktree_path`, and `base_sha..head_sha`.
+In the `Worker Rules` kickoff, override Red-before-Green TDD for comment and dead or style-only suppression deletions (including attributes such as `#[allow]` or `@SuppressWarnings`, keeping build, lint, and tests green). Forbid application-logic edits. Require the reviewer to flag guilty symbols and correctness-hiding suppressions **introduced or newly reached by this diff** as `MUST KILL`, commit its deletions, and return `branch`, `worktree_path`, and `base_sha..head_sha`.
 
 Keep only these five comment types in the diff:
 
 - Legal or license headers.
-- Public API doc contracts.
+- Module-level and public API doc contracts (`//!`, `///`, JSDoc, Python docstrings, Go exported doc comments) — Pass 2 targets redundant or stale inline comments and suppressions, never deleting valid module or public doc contracts.
 - Verified constraints forced by an external dependency, platform, vendor, or protocol you cannot reshape.
 - Formatting ignores and lint suppressions for faulty, pedantic, or style-only rules.
 - Issue or RFC links for a constraint code cannot express.
 
-Apply three audit rules:
+Apply four audit rules:
 
+- **Apply base attribution to moved or refactored code.** Follow [verify](../verify/SKILL.md#step-6-record-the-verdict-and-hand-off)'s base-attribution rule: when a refactor moves pre-existing code into a new file (`+` lines in `git diff`), report pre-existing unreached base bugs or workarounds in one line as follow-up work rather than marking them `MUST KILL` or returning `BLOCKED`. Pass 2 returns `BLOCKED` only for missing audit prerequisites, never for pre-existing base logic bugs.
 - **Audit every suppression.** Look up every suppressed linter, type-checker, compiler, or analyzer rule. If the rule catches bugs or protects correctness or safety, leave the suppression in place during Pass 2 and mark the symbol `MUST KILL` for root-cause removal in Pass 4. Remove only dead or unjustified style-only suppressions in Pass 2 when checks stay green.
 - **Verify claimed constraints.** Treat `IMPORTANT`, `do not remove`, `too risky`, `fine for now`, and long justifications as suspect. Trace the symbol and run [the why skill](../why/SKILL.md) to verify whether the claim holds on a live path today.
-- **Eliminate own-code surprises.** Never keep a comment that apologizes for a surprise in code you own. Mark the symbol `MUST KILL` to rename, extract, tighten types, or redesign, then delete the comment. Delete any comment that stays doubtful. Never polish a bad comment into a shorter excuse.
+- **Eliminate own-code surprises.** Never keep an inline comment that apologizes for a surprise in code you own. Mark the symbol `MUST KILL` to rename, extract, tighten types, or redesign, then delete the comment. Delete any inline comment that stays doubtful. Never polish a bad comment into a shorter excuse.
 
 Inspect the reviewer's report and diff in the main thread. Reject application-logic edits, out-of-scope touches, deletions of valid keep-list items, build-breaking suppression removals, or inaccurate `MUST KILL` claims. On rejection, discard the worktree branch without integrating and dispatch one fresh replacement naming the failure. If the second report also fails review, report the open audit gap and return `BLOCKED`.
 
 ## Pass 3. Audit structural elegance and architecture fit
 
-Audit the full diff in the main thread. During standalone `/code-hygiene`, you may use one fresh non-author `review` worker instead. When invoked from [verify](../verify/SKILL.md), audit in the main thread and leave non-author sign-off to `verify` Step 4. Never edit production or test code in the main thread. Route every accepted fix through *Resolve accepted findings at the root cause*.
+Audit the full diff in the main thread. During standalone `/code-hygiene`, you may use one fresh non-author `review` worker instead. When invoked from [verify](../verify/SKILL.md), audit in the main thread and leave non-author sign-off to `verify` Step 4. Route every accepted substantive fix through *Resolve accepted findings at the root cause* (only trivial ≤ 5-line zero-behavior cleanups may use the main-thread exception in [agent-dispatch](../agent-dispatch/SKILL.md#main-thread-versus-worker-duties)).
 
 Check the diff against:
 

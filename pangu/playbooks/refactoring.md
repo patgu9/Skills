@@ -1,6 +1,6 @@
 # Refactoring
 
-Change code structure while keeping external observable behavior identical. Split any discovered bug or feature gap into a separate task, and route behavior-changing redesigns to [architect](../../architect/SKILL.md) and [feature](feature.md). The main thread owns scope, diff review, and integration. Workers edit code in isolated worktrees under [agent-dispatch](../../agent-dispatch/SKILL.md).
+Change code structure while keeping external observable behavior identical. Split any discovered bug or feature gap into a separate task, and route behavior-changing redesigns to [architect](../../architect/SKILL.md) and [feature](feature.md). If scope expands to introduce a new public module, FFI facade, or concurrent state machine alongside the refactor, keep behavior-pinning for refactored paths and apply `feature`-grade [architect](../../architect/SKILL.md) contracts and [verify](../../verify/SKILL.md) risk gates to the newly introduced surface (never exempt new concurrent modules as behavior-preserving). The main thread owns scope, diff review, and integration. Workers edit code in isolated worktrees under [agent-dispatch](../../agent-dispatch/SKILL.md).
 
 ## Pin behavior and design boundaries
 
