@@ -33,7 +33,7 @@ Skip Pass 2 **only** when the diff adds or modifies zero comments and zero lint,
 
 Dispatch a fresh non-author reviewer with `delegate_task` (`role: "review"`, `isolation: "worktree"`) under [the agent-dispatch skill](../agent-dispatch/SKILL.md).
 
-In the `Worker Rules` kickoff, override Red-before-Green TDD for comment and dead or style-only suppression deletions (including attributes such as `#[allow]` or `@SuppressWarnings`, keeping build, lint, and tests green). Forbid application-logic edits. Require the reviewer to flag guilty symbols and correctness-hiding suppressions **introduced or newly reached by this diff** as `MUST KILL`, commit its deletions, and return `branch`, `worktree_path`, and `base_sha..head_sha`.
+In the `Worker Rules` kickoff, override Red-before-Green TDD for comment and dead or style-only suppression deletions (including attributes such as `#[allow]` or `@SuppressWarnings`, keeping build, lint, and tests green). When Pass 2 is invoked from [verify](../verify/SKILL.md) Step 1 and deletes **only comments** (zero logic and zero suppression edits), lightweight format/syntax/static checks suffice inside Pass 2 so the full test suite is not cold-built twice on the same `HEAD` before `verify` Step 4's execution lane (standalone `/code-hygiene` runs and any suppression removal still run full build, lint, and tests). Forbid application-logic edits. Require the reviewer to flag guilty symbols and correctness-hiding suppressions **introduced or newly reached by this diff** as `MUST KILL`, commit its deletions, and return `branch`, `worktree_path`, and `base_sha..head_sha`.
 
 Keep only these five comment types in the diff:
 

@@ -23,7 +23,7 @@ Settle data structures, types, signatures, testable boundaries, and module layou
 
 ## Design types and boundaries
 
-Delegate broad read-only tracing under [the agent-dispatch skill](../agent-dispatch/SKILL.md). Short, zero-mutation throwaway API/SDK/hardware probes (e.g., inline `swift -`, `python -c`, or `/tmp` checks that never touch tracked files or git state) are allowed here to verify platform constraints before locking signatures, without invoking the full multi-variant [prototype](../pangu/playbooks/prototype.md) playbook. Complete these steps in the main thread:
+Delegate broad read-only tracing under [the agent-dispatch skill](../agent-dispatch/SKILL.md). Short, zero-mutation throwaway API/SDK/hardware probes (1–2 lightweight inline `swift -`, `python -c`, or `/tmp` checks that never touch tracked files or git state) are allowed here to verify platform or wire constraints before locking signatures, without invoking the full multi-variant [prototype](../pangu/playbooks/prototype.md) playbook. Once exploration expands into multi-sample quality evaluation, prompt tuning, or multi-variant A/B testing, route through [prototype](../pangu/playbooks/prototype.md) (or send a concise status reply naming the experiment bounds) rather than running a long silent probe chain before the first user reply. Complete these steps in the main thread:
 
 1. Trace every affected module, caller, external boundary, and dominant access pattern. When `doc/<slug>/product-design.md` exists, read its `- Status:`, `SC<n>`, `F<n>-AC<m>`, `F<n>-E<m>`, and **Assumptions and limits** first. Require a committed contract at `HEAD` with an accepted status and zero blocking functional `TBD` per [the product-design skill](../product-design/SKILL.md). Treat legacy `SC<n>` rows without a `Check window` column as `Pre-ship` until classified.
 2. Define core domain types and data structures before logic. Use state machines, discriminated unions, lookup tables, typed models, reducers, or indexes where access patterns require them.
@@ -51,14 +51,14 @@ Run [the arena skill](../arena/SKILL.md) when a design is large, contested, hard
 
 ## Present the settled architecture
 
-End the upfront gate with a short handoff containing:
+End the upfront gate (before or alongside dispatching implementation workers—never deferring the candidate comparison, test seam, or file scope to the final closeout) with a short handoff containing:
 
 - Settled data structures, concrete types, and function signatures.
 - Comparison of both candidate shapes and why you picked the final shape.
 - Chosen module boundary and test seam for [the tdd skill](../tdd/SKILL.md).
 - Every file in scope.
 - Active `Assumed default (TBD):` entries from `doc/<slug>/product-design.md` and `decisions.tsv` (when active) to carry through `tdd`, `verify`, and [ship](../ship/SKILL.md), or `None`.
-- When `product-design` was skipped on a feature with user-facing surface (CLI flags, env vars, JSON keys, or default/fallback policies): list that settled surface inline, tag any unconfirmed edge default `Assumed default (TBD): <value>, <reason>`, and name **1 to 3 falsifiable Pre-ship outcome checks** proving the user's core goal on the real channel (not merely initialization smoke tests) for [verify](../verify/SKILL.md) Step 3.
+- When `product-design` was skipped on a feature with user-facing surface (CLI flags, env vars, JSON keys, or default/fallback policies): list that settled surface inline, explicitly tag unconfirmed choices—such as default-pipeline or behavior switches, CLI/env naming, blank-input/fallback rules, timeout thresholds, or debug-log redaction policies—as `Assumed default (TBD): <value>, <reason>` (do not report `None` when unconfirmed defaults were chosen), and name **1 to 3 falsifiable Pre-ship outcome checks** proving the user's core goal on the real channel (not merely initialization smoke tests) for [verify](../verify/SKILL.md) Step 3.
 
 ## Sequence foundations and hand off
 
