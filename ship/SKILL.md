@@ -21,6 +21,7 @@ Prepare a clean commit history on the PR's target base branch (trunk, or the par
 - Order Red failing tests before Green fixes for behavior additions and bug fixes.
 - Commit code subtraction before reshape commits.
 - Commit the benchmark baseline before optimization commits.
+- Whenever extracting or transplanting commits onto a clean base (such as `origin/<trunk>`), record `git rev-parse <trunk>` beforehand, run `git rebase --no-update-refs --onto <new-base> <old-base> <branch>` (so a global `rebase.updateRefs = true` setting never silently rewrites `<trunk>` or drops unrelated local commits), and verify afterward that `<trunk>` still points to its original SHA and holds no unmerged PR commits.
 
 ## Verify patch integrity
 
@@ -48,7 +49,7 @@ Use this procedure whenever a lower PR merges or updates and an upper branch mus
 
 1. Confirm `autoMergeEnabled` is false and the upper PR is not queued (check merge-queue state via forge CLI or API when merge queues are active).
 2. Retarget the upper PR to trunk when its parent merged. Because `pull_request_update` has no base-branch field, use the forge CLI (such as `gh pr edit <number> --base <trunk>`) when no native retarget tool exists.
-3. Transplant only the upper PR's commits locally onto updated trunk with `git rebase --onto <trunk> <old-parent-tip> <upper-branch>`.
+3. Record `git rev-parse <trunk>`, transplant only the upper PR's commits locally onto updated trunk with `git rebase --no-update-refs --onto <trunk> <old-parent-tip> <upper-branch>`, and confirm `<trunk>` did not move.
 4. Run local patch-integrity checks per [verify](../verify/SKILL.md#re-verification-depth) **before** pushing. If the verdict does not survive locally, stop, unwatch watched PRs, and route back to [verify](../verify/SKILL.md).
 5. Check whether `<upper-branch>` is shared. Pause for explicit user approval before force-pushing any shared branch per [pangu](../pangu/SKILL.md). Push non-shared or approved branches with `--force-with-lease=<upper-branch>:<expected-remote-sha>` and wait for fresh green CI.
 

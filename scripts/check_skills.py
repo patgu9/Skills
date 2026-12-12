@@ -7,6 +7,7 @@ Enforces:
     allowed keys, and name == <parent-dir>.
   - auto-trigger: only pangu/SKILL.md may omit 'disable-model-invocation: true'.
   - catalog: every pangu/playbooks/*.md is listed in pangu/SKILL.md.
+  - rebase-safety: every 'git rebase --onto' command passes '--no-update-refs'.
 
 Run locally and in CI with:
     python3 scripts/check_skills.py
@@ -27,6 +28,7 @@ IGNORED_DIRS = {".git", ".tmp", "node_modules", "__pycache__"}
 LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)")
 HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$")
 FENCE_RE = re.compile(r"^(`{3,}|~{3,})")
+REBASE_CMD_RE = re.compile(r"\bgit\s+rebase\b[^`|\n;&]*")
 
 
 def github_slug(heading: str) -> str:
@@ -305,6 +307,22 @@ def check_catalog(root: pathlib.Path) -> list[str]:
     return errors
 
 
+def check_rebase_safety(root: pathlib.Path, md_files: list[pathlib.Path]) -> list[str]:
+    errors: list[str] = []
+    for md in md_files:
+        rel_md = str(md.relative_to(root))
+        for lineno, raw_line in enumerate(md.read_text(encoding="utf-8").splitlines(), start=1):
+            for match in REBASE_CMD_RE.finditer(raw_line):
+                cmd = match.group(0)
+                if re.search(r"--onto\b", cmd) and not re.search(r"--no-update-refs\b", cmd):
+                    errors.append(
+                        f"[UNSAFE_REBASE] {rel_md}:{lineno}: '{cmd.strip()}' omits '--no-update-refs' "
+                        f"(global rebase.updateRefs=true can silently rewrite trunk or sibling branches). "
+                        f"Fix: use 'git rebase --no-update-refs --onto ...' in {rel_md}:{lineno}."
+                    )
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate Skills repository invariants.")
     parser.add_argument(
@@ -315,7 +333,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--rule",
-        choices=["all", "links", "frontmatter", "auto-trigger", "catalog"],
+        choices=["all", "links", "frontmatter", "auto-trigger", "catalog", "rebase-safety"],
         action="append",
         help="Run only selected rule(s). Defaults to 'all'.",
     )
@@ -342,6 +360,8 @@ def main(argv: list[str] | None = None) -> int:
         errors.extend(check_links(root, md_files))
     if run_all or "catalog" in rules:
         errors.extend(check_catalog(root))
+    if run_all or "rebase-safety" in rules:
+        errors.extend(check_rebase_safety(root, md_files))
 
     if errors:
         print(f"FAIL: {len(errors)} issue(s) found in {root}")

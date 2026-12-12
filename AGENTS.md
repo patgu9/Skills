@@ -16,4 +16,5 @@ Pair every rule with what enforces it. When a correction repeats an unenforced r
 | Every `*/SKILL.md` must have valid YAML frontmatter, double-quoted `description:`, allowed keys, and `name == <parent-dir>` | `python3 scripts/check_skills.py --rule frontmatter` | 2 (Lint) |
 | Only `pangu/SKILL.md` may auto-trigger; every other `*/SKILL.md` must set `disable-model-invocation: true` | `python3 scripts/check_skills.py --rule auto-trigger` | 2 (Lint) |
 | Every playbook in `pangu/playbooks/*.md` must be listed under `### Playbooks (pick one)` in `pangu/SKILL.md` | `python3 scripts/check_skills.py --rule catalog` | 2 (Lint) |
+| Every `git rebase --no-update-refs --onto` command in skills or playbooks must pass `--no-update-refs` so `rebase.updateRefs=true` cannot rewrite trunk | `python3 scripts/check_skills.py --rule rebase-safety` | 2 (Lint) |
 | Keep each cross-cutting workflow policy in one anchored owner file and link to it from playbooks instead of restating it inline | Single-owner structure (`judgment call` for short router summaries) | 1 / 4 |
