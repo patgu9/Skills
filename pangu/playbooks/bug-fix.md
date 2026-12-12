@@ -23,7 +23,7 @@ Dispatch an `implementation` worktree worker under [agent-dispatch](../../agent-
 ## Integrate and verify
 
 1. Inspect `git log -p` for Red-before-Green commit order and diff quality, and confirm fail-then-pass proof on the original reproduction channel.
-2. Finish via [pangu](../SKILL.md)'s shared delivery sequence: integrate onto the task's working branch (create one from trunk when a PR is planned) and run [verify](../../verify/SKILL.md). Enter [ship](../../ship/SKILL.md) only when delivery is requested after `PASS` or `PASS+NOTES`.
+2. Finish via [pangu](../SKILL.md)'s shared delivery sequence: integrate onto the task's working branch (see [Task branch isolation](../SKILL.md#task-branch-isolation)) and run [verify](../../verify/SKILL.md). Enter [ship](../../ship/SKILL.md) only when delivery is requested after `PASS` or `PASS+NOTES`.
 
 ## Report the outcome
 

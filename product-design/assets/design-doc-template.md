@@ -60,6 +60,7 @@
 ### Assumptions and limits
 
 <!-- Record material premises, resolved user decisions, non-blocking TBD items,
+     "Proposed default (TBD): <value>, <reason>" entries in interactive drafts,
      "Assumed default (TBD): <value>, <reason>" entries in unattended mode,
      and the riskiest assumption with its validation plan. Use None if none apply. -->
 {{ assumptions_and_limits }}
@@ -69,7 +70,7 @@
 <!-- Set Check window to Pre-ship (verifiable before merge: demos, task checks, instrumentation hooks,
      or local latency or error guardrails) or Post-launch (measured after release over a live window).
      In Startup mode, specify numerator, denominator, baseline, target, units, population, window, method,
-     and guardrails, or mark unknowns as TBD. In Builder mode, prefer Pre-ship task or demo checks. -->
+     and guardrails, marking unknown numbers or missing telemetry as TBD without inventing them. In Builder mode, prefer Pre-ship task or demo checks. -->
 | ID | Check window | Desired outcome and pass condition | Measurement context and method |
 | -- | ------------ | ---------------------------------- | ------------------------------ |
 | SC1 | {{ Pre-ship or Post-launch }} | {{ outcome_and_pass_condition }} | {{ measurement_context_and_method }} |

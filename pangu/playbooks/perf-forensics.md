@@ -34,7 +34,7 @@ For sustained hillclimbing, open the decision log under [decision-log](../../dec
 ## Verify and deliver
 
 1. Audit the final paired delta with [benchmark-checklist](../../benchmark-checklist/SKILL.md).
-2. Finish via [pangu](../SKILL.md)'s shared delivery sequence: integrate reviewed commits onto the task's working branch (create one from trunk when a PR is planned) and run [verify](../../verify/SKILL.md). Enter [ship](../../ship/SKILL.md) only when delivery is requested after `PASS` or `PASS+NOTES`.
+2. Finish via [pangu](../SKILL.md)'s shared delivery sequence: integrate reviewed commits onto the task's working branch (see [Task branch isolation](../SKILL.md#task-branch-isolation)) and run [verify](../../verify/SKILL.md). Enter [ship](../../ship/SKILL.md) only when delivery is requested after `PASS` or `PASS+NOTES`.
 
 ## Report the outcome
 

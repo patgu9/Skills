@@ -27,7 +27,7 @@ Dispatch `implementation` worktree workers with `Worker Rules` under [tdd](../..
 ## Gate 5. Integrate and verify
 
 1. Inspect `git log -p` in the main thread for TDD commit order, small verifiable commits, and diff quality.
-2. Finish via [pangu](../SKILL.md)'s shared delivery sequence: integrate reviewed commits onto the task's working branch (create one from trunk when a PR is planned) and run [verify](../../verify/SKILL.md) on the real runtime channel (which also handles `interrogate` escalation in Step 5 and `safe` worktree cleanup in Step 6). Enter [ship](../../ship/SKILL.md) only when delivery is requested after `PASS` or `PASS+NOTES`.
+2. Finish via [pangu](../SKILL.md)'s shared delivery sequence: integrate reviewed commits onto the task's working branch (see [Task branch isolation](../SKILL.md#task-branch-isolation)) and run [verify](../../verify/SKILL.md) on the real runtime channel (which also handles `interrogate` escalation in Step 5 and `safe` worktree cleanup in Step 6). Enter [ship](../../ship/SKILL.md) only when delivery is requested after `PASS` or `PASS+NOTES`.
 
 ## Report the outcome
 

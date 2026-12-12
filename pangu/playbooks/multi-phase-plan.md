@@ -12,7 +12,7 @@ Skip this playbook for obvious 1-to-2-file changes and route to [architect](../.
 
 ## Write `doc/<slug>/plan.md`
 
-Keep each PR to one verifiable change with its own evidence.
+Follow [Task branch isolation](../SKILL.md#task-branch-isolation) before writing `doc/<slug>/plan.md` (commit the plan on the task branch so trunk stays clean). Keep each PR to one verifiable change with its own evidence.
 
 Include in the top summary:
 

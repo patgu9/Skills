@@ -22,7 +22,7 @@ Dispatch an `implementation` worktree worker under [agent-dispatch](../../agent-
 ## Integrate and verify
 
 1. Inspect the diff and equivalence proof to confirm identical external behavior and lower reader load (revert if not simpler).
-2. Finish via [pangu](../SKILL.md)'s shared delivery sequence: integrate onto the task's working branch (create one from trunk when a PR is planned) and run [verify](../../verify/SKILL.md). Enter [ship](../../ship/SKILL.md) only when delivery is requested after `PASS` or `PASS+NOTES`.
+2. Finish via [pangu](../SKILL.md)'s shared delivery sequence: integrate onto the task's working branch (see [Task branch isolation](../SKILL.md#task-branch-isolation)) and run [verify](../../verify/SKILL.md). Enter [ship](../../ship/SKILL.md) only when delivery is requested after `PASS` or `PASS+NOTES`.
 
 ## Report the outcome
 

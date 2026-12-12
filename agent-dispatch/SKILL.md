@@ -94,7 +94,7 @@ Assign code-coupled work to one owner. Reserve fan-out for slices with independe
 
 ## Snapshot uncommitted changes
 
-Worktrees start from `HEAD` and omit uncommitted edits.
+Worktrees start from `HEAD` and omit uncommitted edits. Keep task writes off trunk per [Task branch isolation](../pangu/SKILL.md#task-branch-isolation).
 
 - **Out-of-scope uncommitted user edits on the main checkout.** Never touch, revert, or stage unrelated user files. When the main checkout sits on trunk with unrelated dirty files, avoid dragging those edits onto a new feature branch or running `isolation: "shared"` reviewers over a dirty tree: integrate reviewed commits on a clean branch/worktree (or explicitly exclude the unrelated paths and use `isolation: "worktree"` for verification lanes).
 - **Confirmed in-scope uncommitted user edits at task start.** When existing unstaged or staged edits are confirmed in scope for `feature`, `refactoring`, or `bug-fix`, commit them onto the task's working branch (or explicitly include them in the first baseline commit) before launching parallel worktree workers, so early worktrees do not build or lint against stale `HEAD` files.

@@ -45,9 +45,9 @@ Keep **product mode** separate from **session mode**:
 
 Exhaust repo docs, code, git history, and prior turns via read-only lookup before asking anything.
 
-- **Interactive mode.** Ask 1 focused question by default (at most 3 independent questions per turn) with realistic options, tradeoffs, and one recommended default with reason. Probe ambiguous boundaries with concrete counterexamples. Apply confirmed answers directly, keep skipped or unknown values as `TBD` (never treat silence or recommendations as confirmation), and reopen dependent items if a prior decision reverses (logging superseded choices in [decision-log](../decision-log/SKILL.md) when active).
+- **Interactive mode.** Ask 1 focused question by default (at most 3 independent questions per turn), with **one decision per question** (never bundle orthogonal choices into one option set). Give realistic options, state discovered repo constraints and tradeoffs (license gates, safety/build invariants, scope jumps) on **every** option rather than only on the recommended one, and mark one recommended default with reason. Probe ambiguous boundaries with concrete counterexamples. Apply confirmed answers directly, keep skipped or unknown values as `TBD` (never treat silence or recommendations as confirmation), and reopen dependent items if a prior decision reverses (logging superseded choices in [decision-log](../decision-log/SKILL.md) when active). If the user picks an option that breaks hard repo invariants or expands v1 into a multi-phase build, **push back before drafting `F<n>` rules** with the concrete constraint and a phased or feasibility-`prototype` alternative rather than burying a caveat after writing the spec.
 - **Unattended mode.** Pick the recommended default for every reversible open item, tag it `Assumed default (TBD): <value>, <reason>` under **Assumptions and limits**, and log it in [decision-log](../decision-log/SKILL.md) when active.
-- **Never invent policy.** Never make up business limits, thresholds, SLAs, or metrics without user input (`interactive`) or an `Assumed default (TBD):` tag (`unattended`).
+- **Never invent policy.** Never bake unconfirmed business limits, timeouts, capacities, SLAs, or metrics into `F<n>-AC<m>`, `F<n>-E<m>`, or `SC<n>` as settled rules. In `interactive` mode, either confirm policy bounds before drafting, or mark every proposed value inline as `Proposed default (TBD):` and mirror **every** marked item in **Assumptions and limits** and your confirmation reply (treating each `Proposed default (TBD):` as a blocking functional `TBD` until confirmed or cut). In `unattended` mode, tag them `Assumed default (TBD):`. Never assume or invent telemetry pipelines the repo does not have: verify existing instrumentation first and mark unconfirmed `Post-launch` baselines, targets, guardrails, or missing telemetry as `TBD`.
 
 ### 3. Compare three approaches and confirm direction
 
@@ -55,7 +55,7 @@ Compare three realistic options in discussion before drafting `F<n>` rules (reje
 
 ## Draft the product contract
 
-Draft `doc/<slug>/product-design.md` from [the design doc template](assets/design-doc-template.md), removing all HTML comments and unused optional fields:
+Follow [Task branch isolation](../pangu/SKILL.md#task-branch-isolation) before writing `doc/<slug>/product-design.md` to disk (never create or leave untracked drafts on trunk). Draft `doc/<slug>/product-design.md` from [the design doc template](assets/design-doc-template.md), removing all HTML comments and unused optional fields:
 
 - Set `- Status:` to `Draft`, `Agreed`, or `Assumed (unattended)`.
 - For a shared library or developer tool, treat the caller as the user and include a usage example or README snippet.
@@ -63,8 +63,8 @@ Draft `doc/<slug>/product-design.md` from [the design doc template](assets/desig
 - Anchor **Problem statement** in a concrete event (actor, trigger, obstacle, workaround, consequence), never restating a proposed feature as the problem. Distinguish direct observation, reported experience, stated intent, `Inference:`, and hypothetical claims under **Evidence**.
 - State v1 inclusions, removals, deferrals, removed or deferred IDs, and non-goals under **Scope**.
 - Write **How it works** as numbered steps from trigger to observable result, including failure and recovery paths and linked `SC<n>` and `F<n>` IDs.
-- Record resolved choices, unresolved `TBD`s, `Assumed default (TBD):` entries, and the riskiest assumption plus validation plan under **Assumptions and limits**. Keep transient next-step instructions in your handoff reply, not in the file.
-- Tag every `SC<n>` row's **Check window** as `Pre-ship` or `Post-launch`. Use `Pre-ship` for demos, task checks, instrumentation hooks, and local latency or error guardrails checked by [verify](../verify/SKILL.md). Use `Post-launch` for live release metrics: in `Startup` mode specify numerator, denominator, baseline, target, units, population, window, method, and guardrails (or `TBD`). In `Builder` mode prefer `Pre-ship` checks.
+- Record resolved choices, unresolved `TBD`s, `Proposed default (TBD):` (`interactive` draft) or `Assumed default (TBD):` (`unattended`) entries, and the riskiest assumption plus validation plan under **Assumptions and limits**. Keep transient next-step instructions in your handoff reply, not in the file.
+- Tag every `SC<n>` row's **Check window** as `Pre-ship` or `Post-launch`. Use `Pre-ship` for demos, task checks, instrumentation hooks, and local latency or error guardrails checked by [verify](../verify/SKILL.md). Use `Post-launch` for live release metrics: in `Startup` mode specify numerator, denominator, baseline, target, units, population, window, method, and guardrails (or `TBD` for any unknown value or missing telemetry pipeline). In `Builder` mode prefer `Pre-ship` checks.
 
 ### Specify features by example
 
@@ -79,13 +79,13 @@ Draft `doc/<slug>/product-design.md` from [the design doc template](assets/desig
 
 Do not run a cross-vendor document audit on `product-design.md`.
 
-1. **Edit prose.** Clean with [technical-writing](../technical-writing/SKILL.md) and [unslop](../unslop/SKILL.md), keeping template headings, IDs, exact bounds, citations, `Inference:`, `TBD`, and `Assumed default (TBD):` intact.
+1. **Edit prose.** Clean with [technical-writing](../technical-writing/SKILL.md) and [unslop](../unslop/SKILL.md), keeping template headings, IDs, exact bounds, citations, `Inference:`, `TBD`, `Proposed default (TBD):`, and `Assumed default (TBD):` intact.
 2. **Run the readiness gate.**
    - Non-blocking `TBD`s (such as unknown `Post-launch` baselines) may pass downstream.
-   - Blocking functional `TBD`s (missing bounds, limits, state rules, or public contracts in `F<n>-AC<m>` or `F<n>-E<m>`) must be resolved or cut from v1 (`interactive`) or given `Assumed default (TBD):` defaults (`unattended`).
+   - Blocking functional `TBD`s (missing bounds, limits, state rules, `Proposed default (TBD):` items, or public contracts in `F<n>-AC<m>`, `F<n>-E<m>`, or `Pre-ship` `SC<n>`) must be resolved or cut from v1 (`interactive`) or given `Assumed default (TBD):` defaults (`unattended`).
    - If an empirical experiment is still needed (and [prototype](../pangu/playbooks/prototype.md) has not already returned `inconclusive` or `no executable fork`), keep `- Status: Draft`, skip step 3, and route to `prototype` in step 5. If `prototype` already returned `inconclusive` or `no executable fork`, keep `Draft` and stop to rescope.
-3. **Confirm or auto-pass.** Once readiness passes, get user confirmation and set `- Status: Agreed` (`interactive`), or auto-pass and set `- Status: Assumed (unattended)` (`unattended`).
-4. **Save and commit.** Save `doc/<slug>/product-design.md` and commit it to `HEAD` before any worktree worker starts (reply inline only for a standalone discussion that will not enter implementation).
+3. **Confirm or auto-pass.** Once readiness passes, get user confirmation and set `- Status: Agreed` (`interactive`), or auto-pass and set `- Status: Assumed (unattended)` (`unattended`). When pausing at `Draft` to request confirmation in `interactive` mode, commit the `Draft` on the task branch per [Task branch isolation](../pangu/SKILL.md#task-branch-isolation) so trunk stays clean, list every `Proposed default (TBD):` item for confirmation, and state the planned **Next route** using step 5 below (do not default to `architect` when multi-phase scope or an empirical fork applies).
+4. **Save and commit.** Save `doc/<slug>/product-design.md` and commit the finalized status to the task branch `HEAD` before any worktree worker or downstream stage starts (reply inline only for a standalone discussion that will not enter implementation).
 5. **Route by readiness then caller** (never hand off directly to coding):
    - **Status quo or dropped scope.** Log the non-build decision ([decision-log](../decision-log/SKILL.md) when active) and stop.
    - **Empirical experiment needed.** Keep `Draft` and route to [prototype](../pangu/playbooks/prototype.md) with caller `product-design` and active session mode.

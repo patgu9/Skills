@@ -10,7 +10,7 @@ Settle data structures, types, signatures, testable boundaries, and module layou
 
 ## When this gate applies
 
-- After [the product-design skill](../product-design/SKILL.md), before implementation starts.
+- After [the product-design skill](../product-design/SKILL.md) (or per PR after [multi-phase-plan](../pangu/playbooks/multi-phase-plan.md) for multi-PR scope), before implementation starts.
 - Before every [feature](../pangu/playbooks/feature.md), including directed engineering features that skip `product-design`.
 - Before any `bug-fix`, `refactoring`, or `perf-forensics` change that crosses a module boundary.
 - Whenever a change alters shared state or needs a testable seam for [the tdd skill](../tdd/SKILL.md).

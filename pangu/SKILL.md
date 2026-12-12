@@ -18,13 +18,21 @@ Route every non-trivial development task to one active stage or playbook. Load c
 
 1. **Main and worker separation.** Follow [agent-dispatch](../agent-dispatch/SKILL.md). Keep framing, design, diff review, integration, and final reports in the main thread. Delegate production and test edits to isolated worktree workers with `Worker Rules`.
 2. **Narrow product design.** Run [product-design](../product-design/SKILL.md) only when explicitly requested, when product direction or v1 scope is genuinely open (an idea or problem rather than a directed capability), or when the change sets hard-to-reverse product policy, multi-step user workflows, or breaking/public external contracts. Skip it for directed engineering features (including additive CLI flags, env vars, config knobs, hardware/OS integrations, and reversible defaults), bug fixes, pure refactors, and performance work—settle their external surface and pre-ship outcome checks concisely in [architect](../architect/SKILL.md) instead. Never inline `prototype` inside `product-design`.
-3. **Mandatory architecture.** Run [architect](../architect/SKILL.md) after `product-design`, before every `feature` (even small ones), and before cross-boundary bug fixes or refactors. Escalate contested designs to [arena](../arena/SKILL.md).
+3. **Mandatory architecture.** Run [architect](../architect/SKILL.md) after `product-design` (routing unsettled empirical forks through [prototype](playbooks/prototype.md) and multi-phase interactive scope through [multi-phase-plan](playbooks/multi-phase-plan.md) first), before every `feature` (even small ones), and before cross-boundary bug fixes or refactors. Escalate contested designs to [arena](../arena/SKILL.md).
 4. **Universal TDD.** Follow [tdd](../tdd/SKILL.md) for every production code change (`feature`, `bug-fix`, `refactoring`, `perf-forensics`, review fixes). Only throwaway `.tmp/` prototypes are fully exempt.
-5. **Mandatory verification and delivery.** Finish every code playbook by integrating reviewed commits onto the task's working branch (create one from trunk when a PR is planned) and running [verify](../verify/SKILL.md). Enter [ship](../ship/SKILL.md) only when delivery is requested and `verify` returns `PASS` or `PASS+NOTES`.
+5. **Mandatory verification and delivery.** Finish every code playbook by integrating reviewed commits onto the task's working branch (never trunk; see [Task branch isolation](#task-branch-isolation)) and running [verify](../verify/SKILL.md). Enter [ship](../ship/SKILL.md) only when delivery is requested and `verify` returns `PASS` or `PASS+NOTES`.
 6. **Autonomy, candor, and hard pause line.** Proceed on reversible technical choices and state why. Push back when a premise is wrong or scope does not earn its place. Pause only for:
    - Force-pushes to shared branches, deploys, unasked merges, or external messages.
    - Deletion of user data or production data.
    - Irreversible security, billing, privacy, or product decisions.
+
+## Task branch isolation
+
+Keep trunk (`main` or `master`) clean for every task that writes tracked files (including `doc/<slug>/product-design.md`, `doc/<slug>/plan.md`, and code integration), unless the user explicitly asks to work on trunk or the task is read-only or throwaway `.tmp/` work:
+
+- **Switch off trunk before the first write.** Check `git branch --show-current` and `git status` before creating or editing any tracked file. If on trunk, create and switch to a dedicated task branch (for example, `feat/<slug>`, `fix/<slug>`, or `docs/<slug>`) first.
+- **Pick a clean base ref.** Compare local trunk against `origin/<trunk>` when a remote exists. If local trunk has unrelated unpublished commits, branch from `origin/<trunk>` instead of silently inheriting them (or ask when the task depends on those local commits), and state the chosen base ref. Never drag unrelated uncommitted files on trunk onto a new branch (see [agent-dispatch](../agent-dispatch/SKILL.md#snapshot-uncommitted-changes)).
+- **Bind saved files to the branch with a commit.** In Git, untracked or uncommitted files belong to no branch and follow `git switch` back onto trunk. When saving draft docs to disk or moving already-written files off trunk onto a task branch, commit the scoped files on the task branch (for example, `docs(<slug>): draft product design`) before handing back or switching branches, and confirm `git status` is clean.
 
 ## Evidence, premises, and replies
 
