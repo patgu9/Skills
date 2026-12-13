@@ -10,7 +10,7 @@ Write a plain-language, example-driven product contract at `doc/<slug>/product-d
 
 ## When to run and status values
 
-Keep this gate narrow so engineering work does not stall on abstract documentation. Run `product-design` **only** when at least one necessary condition holds:
+Keep this gate narrow so engineering work does not stall on abstract documentation. For new contracts, run `product-design` only when at least one condition holds:
 
 1. **Explicit request.** The user invokes `/product-design` or asks for a PRD, product spec, or product-direction exploration.
 2. **Open product direction or v1 scope.** The user states a problem, idea, or greenfield/major user-facing goal—including building a new end-user app or platform shell modeled on a reference product (even when phrased as a direct "build X for me" request)—where *whether to build*, *which user journey to adopt*, *v1 boundaries*, or *success criteria* are genuinely open.
@@ -22,6 +22,8 @@ When condition 2 or 3 triggers in `interactive` mode on a direct build request, 
 
 - Directed engineering features whose goal is clear—even when they add reversible user-facing surfaces such as additive CLI flags, env vars, config knobs, JSON telemetry fields, or OS/hardware integrations (settle those surfaces, `Assumed default (TBD):` edge defaults, and Pre-ship outcome checks concisely in `architect`).
 - Small non-interactive features, bug fixes, pure refactors, performance work, copy tweaks, or work already covered by an accepted contract below.
+
+These exemptions never apply if a change contradicts or alters an `Agreed` contract in `doc/<slug>/product-design.md`. Follow [Update an existing contract](#update-an-existing-contract). Never declare `product-design: EXEMPT` when changing that contract or editing `product-design.md`.
 
 | Status | Meaning and downstream rule |
 | --- | --- |

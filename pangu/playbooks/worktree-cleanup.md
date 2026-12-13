@@ -22,6 +22,7 @@ Reclaim disk space and remove stale git worktrees without destroying active runs
 Active or pinned usage always overrides `safe`:
 
 - **Live subagents and tasks.** Check active subagents, background tasks, and T3 delegated tasks using runtime task-inspection tools and T3 thread state.
+- **This task's completed workers.** Once you receive a completion notification, match the returned `worktree_path` and `branch` against `git worktree list --porcelain` directly. Skip `t3_thread_read` for that completed child.
 - **Active and pinned T3 threads.** When checking many threads, delegate read-only inspection via `delegate_task` (`role: "research"`, `isolation: "shared"`) under [agent-dispatch](../../agent-dispatch/SKILL.md) so workers have MCP access to `t3_thread_read`. A pinned parent thread may own sibling worktrees for parallel workers, `arena`, or probes.
 - **Verification evidence.** Never treat a named evidence directory from [verify-infra](../../verify-infra/SKILL.md) as scratch space.
 

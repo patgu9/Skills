@@ -26,4 +26,4 @@ Dispatch an `implementation` worktree worker under [agent-dispatch](../../agent-
 
 ## Report the outcome
 
-Include what structure changed, the behavior pin, equivalence proof, reader-load delta, what shipped or reverted, and confirmation that external behavior did not change.
+Include what structure changed, the behavior pin, equivalence proof, reader-load delta, what shipped or reverted, and confirmation that external behavior did not change. Include the [compact verification audit block](../../verify/SKILL.md#step-6-record-the-verdict-and-hand-off).

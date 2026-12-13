@@ -31,4 +31,4 @@ Dispatch `implementation` worktree workers with `Worker Rules` under [tdd](../..
 
 ## Report the outcome
 
-Include what you built, each design choice with reason, a tradeoffs table if multiple alternatives were weighed, the phase-updated Throughput Checkpoint, any `Assumed default (TBD):` entries, and any open decisions or follow-ups.
+Include what you built, each design choice with reason, a tradeoffs table if multiple alternatives were weighed, the phase-updated Throughput Checkpoint, any `Assumed default (TBD):` entries, and any open decisions or follow-ups. Include the [compact verification audit block](../../verify/SKILL.md#step-6-record-the-verdict-and-hand-off).

@@ -23,8 +23,9 @@ The aliases `inherit-parent` and `auto` are always valid even though they do not
 Check whether `~/.agents/pangu-models.md` and (when inside a repository) `.agents/pangu-models.md` exist.
 
 - Default to `~/.agents/pangu-models.md` for user-wide configuration.
-- Write `.agents/pangu-models.md` only when the user asks for a repository-specific override (or when a repo-local file already exists and the user chooses to update it). At runtime, [agent-dispatch](../agent-dispatch/SKILL.md#model-routing-and-concurrency) merges `.agents/pangu-models.md` over `~/.agents/pangu-models.md` on a per-role basis.
-- If the target file already exists, read its `# schema` line, `# budget` line, and per-role entries as the current choices. Drop any line whose role is not in Step 5 and tell the user which retired lines were dropped.
+- Write `.agents/pangu-models.md` only when the user asks for a repository-specific override (or when a repo-local file already exists and the user chooses to update it). At runtime, [agent-dispatch](../agent-dispatch/SKILL.md#model-routing-and-concurrency) merges `.agents/pangu-models.md` over `~/.agents/pangu-models.md` per role.
+- Read optional `# model-bounds: <providerInstanceId>:<model> = min:<effort>, default:<effort>, max:<effort>` lines from both files. Repo-local bounds override global bounds for the same model. Preserve the target file's bounds on re-runs and migrations.
+- If the target file already exists, read its `# schema` line, `# budget` line, and per-role entries as the current choices. Drop and report retired roles missing from Step 5.
 - If the target file has no `# schema: 1` line (older or hand-edited format), migrate valid role entries into the Step 5 schema, preserve explicit user choices (`inherit-parent`, `auto`, and valid detected entries), and tell the user every entry you migrated or replaced.
 - If no file exists yet, seed the working table from the enabled providers detected in Step 1:
   - Pick strong enabled coding flagships for engineering roles (`feature, refactoring`, `bug-fix`, `perf-forensics`).
@@ -61,7 +62,7 @@ Use the normalized effort ladder `xhigh` > `high` > `medium` > `low`:
 | `research, prototype` | `medium` | `low` | `low` | Single model |
 | `code-hygiene` | `medium` | `low` | `low` | Single model |
 
-Clamp every real entry's target effort against the exact allowed values reported by `orchestrator_capabilities` for that model:
+For each real model, clamp mapped efforts and defaults to the allowed values from `orchestrator_capabilities` within the declared `min` and `max`. Use the model's declared `default` when no effort is specified or mapped. Apply the following rules within that range:
 
 - Pick the highest allowed non-`off` value at or below the role's target effort (for example, `xhigh` clamps to `high` on a model whose options are `low | medium | high`, and `xhigh` stays `xhigh` on a model whose options are `low | medium | high | xhigh | max | ultra`).
 - If the model has no non-`off` value at or below the target (for example, `medium` on a model whose options are `off | high | max`), pick its lowest non-`off` value (`high`) instead of silently disabling thinking, and mark it as clamped in the confirmation table.
@@ -82,7 +83,8 @@ Ask whether to accept as-is or edit specific roles, preferring structured choice
 Before writing, verify every entry:
 
 - Every real `<providerInstanceId>:<model>` is enabled (`canRunChildTask: true`, and `canRunCrossProviderChildTask: true` for cross-provider panel/pool roles) and matches an exact ID returned by `orchestrator_capabilities`.
-- Every `@ <effort>` value is an exact valid option value for that model (and at `xhigh` or below unless the user explicitly confirmed a higher override in Step 3c).
+- For each `# model-bounds:` line, check the provider and model against Step 1. Require all three values to be allowed for that model and `min <= default <= max` in its effort order.
+- Every `@ <effort>` value is an exact valid option value within that model's bounds (and at `xhigh` or below unless the user explicitly confirmed a higher override in Step 3c).
 - `inherit-parent` and `auto` always pass.
 - If any chosen entry fails validation, stop and ask the user to fix it rather than silently substituting another vendor or model.
 
@@ -95,7 +97,9 @@ Shape (replace example entries with the user's confirmed detected models):
 ```markdown
 # pangu model configuration. One line per role. Delete a line to fall back to agent-dispatch defaults.
 # Syntax: <providerInstanceId>:<model> @ <effort>  (or `inherit-parent` / `auto`). Omit `@ <effort>` if the model has no reasoning option.
-# Precedence: repo-local .agents/pangu-models.md overrides ~/.agents/pangu-models.md per role.
+# Precedence: repo-local .agents/pangu-models.md overrides ~/.agents/pangu-models.md per role. Bounds override per model.
+# Optional syntax (omit unless configured)
+# model-bounds: <providerInstanceId>:<model> = min:<effort>, default:<effort>, max:<effort>
 # schema: 1
 # budget: large (xhigh)
 feature, refactoring: <provider>:<model> @ xhigh

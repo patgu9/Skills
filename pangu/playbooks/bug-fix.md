@@ -27,4 +27,4 @@ Dispatch an `implementation` worktree worker under [agent-dispatch](../../agent-
 
 ## Report the outcome
 
-Include what broke, verified root cause, minimal fix, verification summary, and verbatim failing-then-passing reproduction output.
+Report what broke, the verified root cause, the minimal fix, and verbatim failing-then-passing reproduction output. Summarize verification with the [compact verification audit block](../../verify/SKILL.md#step-6-record-the-verdict-and-hand-off).

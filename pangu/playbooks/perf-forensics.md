@@ -38,4 +38,4 @@ For sustained hillclimbing, open the decision log under [decision-log](../../dec
 
 ## Report the outcome
 
-Include baseline number, post-fix number, delta, and artifact paths. For hillclimbing, add stop predicate, kept and reverted counts, resolved decision-log path, and strongest untried next idea.
+Include baseline number, post-fix number, delta, and artifact paths. For hillclimbing, add stop predicate, kept and reverted counts, resolved decision-log path, and strongest untried next idea. Include the [compact verification audit block](../../verify/SKILL.md#step-6-record-the-verdict-and-hand-off).
