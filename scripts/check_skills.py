@@ -7,6 +7,8 @@ Enforces:
     allowed keys, and name == <parent-dir>.
   - auto-trigger: only pangu/SKILL.md may omit 'disable-model-invocation: true'.
   - catalog: every pangu/playbooks/*.md is listed in pangu/SKILL.md.
+  - playbook-gates: code-editing playbooks link to task branch isolation and
+    include the verification audit link in "Report the outcome".
   - rebase-safety: every 'git rebase --onto' command passes '--no-update-refs'.
 
 Run locally and in CI with:
@@ -22,6 +24,7 @@ import pathlib
 import re
 import sys
 from collections import defaultdict
+from collections.abc import Iterator
 
 ALLOWED_FRONTMATTER_KEYS = {"name", "description", "disable-model-invocation"}
 IGNORED_DIRS = {".git", ".tmp", "node_modules", "__pycache__"}
@@ -49,9 +52,7 @@ def iter_markdown_files(root: pathlib.Path) -> list[pathlib.Path]:
     return files
 
 
-def extract_anchors(path: pathlib.Path) -> list[str]:
-    anchors: list[str] = []
-    counts: dict[str, int] = defaultdict(int)
+def unfenced_lines(path: pathlib.Path) -> Iterator[str]:
     in_fence: str | None = None
     for line in path.read_text(encoding="utf-8").splitlines():
         m_fence = FENCE_RE.match(line.strip())
@@ -62,8 +63,14 @@ def extract_anchors(path: pathlib.Path) -> list[str]:
             elif line.strip().startswith(in_fence[0] * len(in_fence)):
                 in_fence = None
             continue
-        if in_fence is not None:
-            continue
+        if in_fence is None:
+            yield line
+
+
+def extract_anchors(path: pathlib.Path) -> list[str]:
+    anchors: list[str] = []
+    counts: dict[str, int] = defaultdict(int)
+    for line in unfenced_lines(path):
         m_head = HEADING_RE.match(line)
         if m_head:
             base = github_slug(m_head.group(1))
@@ -307,6 +314,43 @@ def check_catalog(root: pathlib.Path) -> list[str]:
     return errors
 
 
+def check_playbook_gates(root: pathlib.Path) -> list[str]:
+    errors: list[str] = []
+    isolation = "../SKILL.md#task-branch-isolation"
+    audit = "../../verify/SKILL.md#step-6-record-the-verdict-and-hand-off"
+    integration_sections = {
+        "feature": "## Gate 5. Integrate and verify",
+        "bug-fix": "## Integrate and verify",
+        "refactoring": "## Integrate and verify",
+        "perf-forensics": "## Verify and deliver",
+    }
+    for name, section in integration_sections.items():
+        rel = f"pangu/playbooks/{name}.md"
+        path = root / rel
+        links: set[str] = set()
+        report_links: set[str] = set()
+        in_report = False
+        lines = unfenced_lines(path) if path.is_file() else ()
+        for line in lines:
+            if line.startswith("## "):
+                in_report = line.rstrip() == "## Report the outcome"
+            targets = LINK_RE.findall(strip_inline_code(line))
+            links.update(targets)
+            if in_report:
+                report_links.update(targets)
+        if isolation not in links:
+            errors.append(
+                f"[PLAYBOOK_GATE] {rel}: missing task branch isolation link. "
+                f"Fix: add [Task branch isolation]({isolation}) under '{section}'."
+            )
+        if audit not in report_links:
+            errors.append(
+                f"[PLAYBOOK_GATE] {rel}: missing verification audit link. "
+                f"Fix: add [compact verification audit block]({audit}) under '## Report the outcome'."
+            )
+    return errors
+
+
 def check_rebase_safety(root: pathlib.Path, md_files: list[pathlib.Path]) -> list[str]:
     errors: list[str] = []
     for md in md_files:
@@ -333,7 +377,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--rule",
-        choices=["all", "links", "frontmatter", "auto-trigger", "catalog", "rebase-safety"],
+        choices=["all", "links", "frontmatter", "auto-trigger", "catalog", "playbook-gates", "rebase-safety"],
         action="append",
         help="Run only selected rule(s). Defaults to 'all'.",
     )
@@ -360,6 +404,8 @@ def main(argv: list[str] | None = None) -> int:
         errors.extend(check_links(root, md_files))
     if run_all or "catalog" in rules:
         errors.extend(check_catalog(root))
+    if run_all or "playbook-gates" in rules:
+        errors.extend(check_playbook_gates(root))
     if run_all or "rebase-safety" in rules:
         errors.extend(check_rebase_safety(root, md_files))
 
