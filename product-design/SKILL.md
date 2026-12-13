@@ -13,8 +13,10 @@ Write a plain-language, example-driven product contract at `doc/<slug>/product-d
 Keep this gate narrow so engineering work does not stall on abstract documentation. Run `product-design` **only** when at least one necessary condition holds:
 
 1. **Explicit request.** The user invokes `/product-design` or asks for a PRD, product spec, or product-direction exploration.
-2. **Open product direction or v1 scope.** The user states a problem, idea, or greenfield/major user-facing goal where *whether to build*, *which user journey to adopt*, *v1 boundaries*, or *success criteria* are genuinely open.
-3. **Hard-to-reverse policy, multi-step UX, or public contract.** The change introduces or alters billing, quotas, pricing, SLAs, permissions/privacy/consent boundaries, multi-step interactive user journeys (e.g., 4+ states or user-facing recovery paths), or breaking/public external APIs with external consumers where wrong defaults are costly to reverse.
+2. **Open product direction or v1 scope.** The user states a problem, idea, or greenfield/major user-facing goal—including building a new end-user app or platform shell modeled on a reference product (even when phrased as a direct "build X for me" request)—where *whether to build*, *which user journey to adopt*, *v1 boundaries*, or *success criteria* are genuinely open.
+3. **Hard-to-reverse policy, multi-step UX, or public contract.** The change introduces or alters billing, quotas, pricing, SLAs, permissions/privacy/consent boundaries (such as microphone/screen capture, global hotkeys, cloud API data egress, or credential storage), multi-step interactive user journeys (e.g., 4+ states or user-facing recovery paths), or breaking/public external APIs with external consumers where wrong defaults are costly to reverse.
+
+When condition 2 or 3 triggers in `interactive` mode on a direct build request, run at least one concise alignment round (1–3 focused decisions with recommended defaults covering v1 boundaries and permission/privacy/UX policy) before entering `architect`, unless the user explicitly opts out or runs [autopilot](../pangu/playbooks/autopilot.md).
 
 **Skip `product-design` and go straight to [architect](../architect/SKILL.md)** for:
 

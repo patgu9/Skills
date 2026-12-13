@@ -9,12 +9,12 @@ Reclaim disk space and remove stale git worktrees without destroying active runs
 3. **Inspect each non-main worktree.** Record these fields for every secondary checkout:
    - Path, branch or detached `HEAD`, disk size, and age.
    - Tracked uncommitted edits (`wip:N`) and untracked files (`untracked:N`).
-   - Ignored entries via `git -C <path> ls-files --others --ignored --exclude-standard --directory`. Inspect ignored directories for user files (`.env*`, local DBs, saved test or verification evidence) rather than assuming `target/` or `.venv/` hold only caches. Never mark a worktree `safe` if ignored contents or ownership are uncertain.
+   - Ignored entries via `git -C <path> ls-files --others --ignored --exclude-standard --directory`. Inspect ignored directories for user files (`.env*`, local DBs, saved test or verification evidence) rather than assuming `target/` or `.venv/` hold only caches. Distinguish known build-tool state inside build directories (such as SwiftPM's `build.db` under `target/` or `.build/`, Cargo incremental caches, or `.ruff_cache/`) from user `.db`/`.sqlite` data outside build outputs. Never mark a worktree `safe` if ignored contents or ownership are uncertain.
    - Merge status against the target base branch (default trunk, or explicit `<base-ref>`). Because `git branch --merged` misses squash merges and cherry-picked worker branches, verify squash-merged PRs via `pull_request_read` or patch-id (comparing the PR's `headSha` against the worktree's `HEAD`), and verify cherry-picked worker branches by matching `git patch-id` or `git cherry <base-ref> <worker-branch>` before marking them integrated. Keep the worktree whenever integration cannot be confirmed.
 4. **Assign one bucket:**
    - `safe`: clean tracked state, zero `untracked:N`, zero ignored user or evidence files, merged or superseded, and not in use.
    - `verify-usage`: recent activity, unknown owner, uncertain ignored contents, or unavailable PR `headSha`.
-   - `wip`: any `wip:N`, any `untracked:N`, any ignored user or evidence files, or any unmerged local branch or unique unpushed or post-merge commits.
+   - `wip`: any `wip:N`, any `untracked:N`, any ignored user or evidence files, or any unmerged local branch or unique unpushed or post-merge commits—including dirty worktrees left behind by `task_cancel`led workers even after their diff was recovered onto another branch.
    - `in-use`: bound to a live thread or worker.
 
 ## Cross-check active and pinned usage

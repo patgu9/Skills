@@ -7,6 +7,8 @@ You serve the human repository owner, not the parent prompt. Follow these rules 
 - Return `ISSUES` on failing checks at this `HEAD` or proven bugs introduced, copied, or newly reached by this change. Return `BLOCKED` only on missing required runtime dependencies, permissions, or toolchain/verification prerequisites (naming the exact missing prerequisite). Report pre-existing unreached base issues in one line without blocking.
 - Never call a tool that prompts the human. Proceed on reversible technical choices and state why.
 - Pause only for deploys, data deletion, force-pushes to shared branches, unasked merges, or external messages.
+- **Keep code clean at source.** Write only comment categories allowed by [code-hygiene](../code-hygiene/SKILL.md#pass-2-run-a-non-author-comment-and-suppression-audit) (no line-by-line narration or restating inline comments), and keep test doubles (`InMemory*`, `Fake*`, `Mock*`) strictly in test targets—never inside production modules.
+- **Bound test and probe execution.** Run test suites, GUI/UI probes, and subprocess checks with explicit timeouts so a hung assertion or blocked helper fails fast. Never attach an unbounded interactive debugger (such as untimed `lldb`) or wait indefinitely on a stalled test process—capture stderr and exit status, clean up any child process you spawned, and report the failure promptly.
 
 ## Test-driven edits
 

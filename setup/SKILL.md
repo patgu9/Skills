@@ -29,7 +29,7 @@ Check whether `~/.agents/pangu-models.md` and (when inside a repository) `.agent
 - If no file exists yet, seed the working table from the enabled providers detected in Step 1:
   - Pick strong enabled coding flagships for engineering roles (`feature, refactoring`, `bug-fix`, `perf-forensics`).
   - Pick fast or cost-effective enabled models (or the engineering flagship at lower effort) for `research, prototype` and `code-hygiene`.
-  - Pick distinct enabled vendor families across Google, Anthropic, OpenAI, and DeepSeek (one flagship per family) for cross-vendor panels and pools (`verify`, `arena runners`, `arena cross-judge pool`, `interrogate`, `decision-log`).
+  - Pick **all** distinct enabled vendor families across Google, Anthropic, OpenAI, and DeepSeek (one flagship per family) for cross-vendor panels and pools (`verify`, `arena runners`, `arena cross-judge pool`, `interrogate`, `decision-log`)—keeping `interrogate` at full cross-vendor redundancy alongside `verify` so quota exhaustion on one provider still leaves failover coverage.
 
 ### 3. Budget, map, and confirm
 
@@ -56,7 +56,7 @@ Use the normalized effort ladder `xhigh` > `high` > `medium` > `low`:
 | `verify` | `high` | `medium` | `low` | Ordered cross-vendor pool |
 | `arena runners` | `high` | `medium` | `low` | Parallel cross-vendor panel (2–3) |
 | `arena cross-judge pool` | `high` | `medium` | `low` | Ordered cross-vendor pool |
-| `interrogate` | `high` | `medium` | `low` | Parallel cross-vendor panel (2–3) |
+| `interrogate` | `high` | `medium` | `low` | Parallel cross-vendor panel (2–3; extras as failover) |
 | `decision-log` | `high` | `medium` | `low` | Ordered cross-vendor pool |
 | `research, prototype` | `medium` | `low` | `low` | Single model |
 | `code-hygiene` | `medium` | `low` | `low` | Single model |
@@ -72,7 +72,7 @@ Clamp every real entry's target effort against the exact allowed values reported
 **(c) Show the roles and confirm.** Present the complete working table showing each role, its resolved entry or list, any clamped efforts or dropped lines, and any entry needing a choice. Explain the three role shapes briefly when relevant:
 
 - **Single-model roles:** one entry (`<providerInstanceId>:<model> @ <effort>`, `inherit-parent`, or `auto`).
-- **Parallel panel roles** (`arena runners`, `interrogate`): comma-separated list of distinct vendor families; list length sets the fan-out count (alias entries still count toward fan-out).
+- **Parallel panel roles** (`arena runners`, `interrogate`): comma-separated list of distinct vendor families; `arena runners` uses list length as fan-out count (alias entries count toward fan-out), while `interrogate` fans out the first 2–3 distinct families and keeps any additional listed families as quota failover.
 - **Ordered cross-vendor pools** (`verify`, `arena cross-judge pool`, `decision-log`): ordered by preference; `verify` prefers entries whose vendor family differs from the implementation author, while `arena cross-judge pool` and `decision-log` pick the first entry whose vendor family differs from the parent thread (`inherit-parent` and `auto` never serve as cross-vendor judges or auditors).
 
 Ask whether to accept as-is or edit specific roles, preferring structured choices over free text. Offer detected models (capped at `xhigh` by default; allow `max`/`ultra` only if the user explicitly overrides a role and confirms it) plus `inherit-parent` and `auto`.
