@@ -8,7 +8,7 @@ Explicitly record `product-design: RUN` or `product-design: EXEMPT (<exact match
 
 ## Gate 2. Architecture
 
-Complete [architect](../../architect/SKILL.md) and present its full settled handoff (candidate comparison, concrete types/wire/packaging contracts, test seam, file scope, `Assumed default (TBD):`, and Pre-ship checks) **before** dispatching the first implementation worker, even for small features. Escalate large, contested, or multi-shape designs to [arena](../../arena/SKILL.md) first.
+Complete [architect](../../architect/SKILL.md) and present its full settled handoff (`arena: RAN / EXEMPT`, candidate comparison, concrete types/wire/packaging contracts, test seam, file scope, `Assumed default (TBD):`, and Pre-ship checks) **before** dispatching the first implementation worker, even for small features. Evaluate [arena](../../arena/SKILL.md#when-to-run-and-exemptions) before picking a winning shape.
 
 ## Gate 3. Throughput checkpoint and prerequisites
 

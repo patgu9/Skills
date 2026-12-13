@@ -29,7 +29,9 @@ Delegate broad read-only tracing under [the agent-dispatch skill](../agent-dispa
 2. Define core domain types and data structures before logic. Use state machines, discriminated unions, lookup tables, typed models, reducers, or indexes where access patterns require them.
 3. Isolate pure domain logic from input and output adapters so [tdd](../tdd/SKILL.md) tests avoid brittle mocks.
 4. For shared libraries or reusable modules, sketch real call sites before fixing public signatures. Keep transport and framework types out of public signatures.
-5. Sketch two distinct candidate shapes with concrete types, signatures, and module boundaries. Pick the shape with one owner per state value, one path per operation, and the fewest details exposed to callers.
+5. **Evaluate the `arena` gate before picking a shape.** Check [arena's trigger criteria and exemptions](../arena/SKILL.md#when-to-run-and-exemptions) *before* committing to a winning architecture in the main thread:
+   - If any hard trigger applies and no valid exemption holds, stop before picking a winner and run a **Read-only design run** of [the arena skill](../arena/SKILL.md) (passing your Step 1–4 grounding files, constraints, and the rules below as the Phase 1 brief). Adopt its synthesized base and grafts as the settled shape.
+   - Otherwise explicitly record `arena: EXEMPT (<exact matched skip rule>)`, sketch two distinct candidate shapes with concrete types, signatures, and module boundaries, check both against the rules below, and pick the shape with one owner per state value, one path per operation, and the fewest details exposed to callers.
 
 ## Type, boundary, and concurrency checks
 
@@ -45,16 +47,13 @@ Check every candidate shape against these rules:
 - Keep domain logic pure and adapters thin.
 - Isolate any state that concurrent actors can modify.
 
-## Escalate contested designs
-
-Run [the arena skill](../arena/SKILL.md) when a design is large, contested, hard to reverse, or has multiple strong candidate shapes.
-
 ## Present the settled architecture
 
-End the upfront gate **before dispatching the first implementation worker** (never deferring the candidate comparison, test seam, or file scope to the final closeout, and never collapsing it into a brief summary alongside dispatch) with a short handoff containing:
+End the upfront gate **before dispatching the first implementation worker** (never deferring the `arena` gate decision, candidate comparison, test seam, or file scope to the final closeout, and never collapsing it into a brief summary alongside dispatch) with a short handoff containing:
 
+- `arena` gate decision: `arena: RAN (<chosen base & synthesis summary>)` or `arena: EXEMPT (<exact matched skip rule from arena/SKILL.md>)`.
 - Settled data structures, concrete types, and function signatures.
-- Comparison of both candidate shapes and why you picked the final shape. Whenever the chosen design diverges from an architecture already documented in repo `README`s or ADRs (for example, replacing a planned FFI binding with a helper subprocess), include the documented baseline as one of the two candidates, explain the tradeoff, and include the doc update in file scope.
+- Comparison of candidate shapes and why you picked the final shape (citing the `arena` synthesis note and rejected candidates when `arena: RAN`, or comparing both main-thread candidate shapes when `arena: EXEMPT`). Whenever the chosen design diverges from an architecture already documented in repo `README`s or ADRs (for example, replacing a planned FFI binding with a helper subprocess), include the documented baseline as one of the candidates, explain the tradeoff, and include the doc update in file scope.
 - Chosen module boundary and test seam for [the tdd skill](../tdd/SKILL.md).
 - Every file in scope.
 - Active `Assumed default (TBD):` entries from `doc/<slug>/product-design.md` and `decisions.tsv` (when active) to carry through `tdd`, `verify`, and [ship](../ship/SKILL.md), or `None`.

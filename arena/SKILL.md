@@ -1,12 +1,35 @@
 ---
 name: arena
-description: "Run parallel cross-vendor candidates in isolated worktrees on the same design or implementation brief, score with a cross-vendor judge, pick one base, and hand-graft winning ideas. Use /arena or escalate from architect or pangu."
+description: "Run parallel cross-vendor candidates (read-only design runs or isolated worktree implementation runs) on the same brief, score with a cross-vendor judge, pick one base, and hand-graft winning ideas. Use /arena or escalate from architect, multi-phase-plan, or pangu."
 disable-model-invocation: true
 ---
 
 # Arena
 
-Run `/arena` when [architect](../architect/SKILL.md) hits a large, contested, or hard-to-reverse design, or when competing implementation shapes merit side-by-side comparison. Do not run a second arena once a design is settled unless you reopen it.
+Run `/arena` when [architect](../architect/SKILL.md) or [multi-phase-plan](../pangu/playbooks/multi-phase-plan.md) hits a trigger below before locking an architecture shape, or when competing implementation shapes merit side-by-side comparison. Do not run a second arena once a design is settled unless you reopen it.
+
+## When to run and exemptions
+
+Run `arena` whenever **any** of these hard triggers applies (evaluate **before** picking a winning shape in `architect` or freezing `doc/<slug>/plan.md` in `multi-phase-plan`):
+
+1. **Explicit request.** The user invokes `/arena` or asks for competing designs or implementations.
+2. **Hard-to-reverse contract or schema boundary.** The change introduces or materially alters a persistent storage schema or migration, public/external wire protocol, cross-process/cross-language IPC or FFI boundary, or public library/CLI/API contract with downstream consumers.
+3. **High-stakes concurrency or state-machine architecture.** The change introduces or redesigns a concurrent state machine, distributed/async coordination lifecycle (locking, retries, queuing, actor isolation), or a security, permission, or isolation boundary.
+4. **Documented architecture divergence or multi-PR top-level foundation.** The change materially diverges from an architecture already documented in repo `README`s or ADRs, or settles the top-level cross-module architecture in [multi-phase-plan](../pangu/playbooks/multi-phase-plan.md) before decomposing work into PRs when 2+ viable structural decompositions exist.
+5. **Cross-module architectural fork.** A change spanning multiple modules has 2+ genuinely viable, incompatible data-model or ownership shapes where switching later would require rewriting multiple modules.
+
+Default run mode by caller:
+
+- **`architect` or `multi-phase-plan` (pre-coding).** Default to a **Read-only design run** (`role: "design"`, `isolation: "shared"`), returning the winning architecture contract and synthesis note before writing code or freezing `doc/<slug>/plan.md`.
+- **Implementation comparison.** Use an **Implementation run** (`role: "implementation"`, `isolation: "worktree"`) when shared contracts are framed and competing working implementations merit side-by-side comparison.
+
+**Valid exemptions** (skip `arena` and explicitly record `arena: EXEMPT (<exact matched skip rule>)` in the `architect` handoff or `doc/<slug>/plan.md`):
+
+- Localized single-module change with an existing clear seam and no new persistent, wire, IPC, FFI, or public contract.
+- Purely additive extension following an already-settled repo pattern or schema with no new architectural boundary or incompatible shape.
+- Behavior-preserving refactor keeping existing module boundaries, concurrency models, and external contracts intact.
+- Already settled by an earlier `arena` run in the same task or top-level `multi-phase-plan` (do not re-run per PR unless reopening the settled architecture or introducing a new hard-trigger boundary).
+- Explicit user opt-out of `arena`.
 
 Follow [agent-dispatch](../agent-dispatch/SKILL.md) for capability discovery, cross-vendor routing, and `Worker Rules`. Track six phases: Frame, Compete, Judge, Pick, Graft, Verify.
 
@@ -52,7 +75,7 @@ If candidates converge, keep the consensus shape without grafting. If viable can
 ## Phase 6. Verify
 
 - **Implementation run.** Route synthesized code through [verify](../verify/SKILL.md), then [ship](../ship/SKILL.md) when delivery is requested after `PASS` or `PASS+NOTES`.
-- **Design run.** Check all constraints and failure modes, escalate high-risk designs to [interrogate](../interrogate/SKILL.md), and hand back to [architect](../architect/SKILL.md).
+- **Design run.** Check all constraints and failure modes, escalate high-risk designs to [interrogate](../interrogate/SKILL.md), and hand back to the caller ([architect](../architect/SKILL.md) or [multi-phase-plan](../pangu/playbooks/multi-phase-plan.md)).
 
 If verification uncovers a missed defect that a rejected candidate caught, return to Phase 5 and graft its fix. Otherwise treat it as a Phase 1 gap and rerun.
 

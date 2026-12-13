@@ -67,7 +67,7 @@ Across the verifier or swarm lanes, require:
 1. Rerunning all required unit, integration, and E2E suites for affected downstream modules (assigned once to an execution lane in a swarm).
 2. Auditing TDD commit ordering, public-interface test quality, and absence of test-induced lint suppressions.
 3. Running live end-to-end proof on assigned live lanes (and formal checks when covered). Read-only audit and doc-only lanes return review receipts instead of live execution proof.
-4. Independently auditing change scope, Step 1 `code-hygiene` and `blast-radius` outcomes, structural elegance against settled [architect](../architect/SKILL.md) contracts (including checking that any `product-design` exemption matched a valid skip rule and any architectural divergence updated corresponding repo docs such as `README`s or ADRs). This audit verifies Step 1 rather than replacing it.
+4. Independently auditing change scope, Step 1 `code-hygiene` and `blast-radius` outcomes, structural elegance against settled [architect](../architect/SKILL.md) contracts (including checking that any `product-design` or [arena](../arena/SKILL.md#when-to-run-and-exemptions) exemption matched a valid skip rule and any architectural divergence updated corresponding repo docs such as `README`s or ADRs). This audit verifies Step 1 rather than replacing it.
 5. Returning one worker status (`PASS`, `ISSUES`, or `BLOCKED`) with exact command or review receipts, head SHA, base SHA, and `--verbatim` `git patch-id`.
 
 Audit every receipt in the main thread. Drop any result missing commit SHAs, `--verbatim` `git patch-id`, or assigned evidence, and respawn once. After a second miss, record the gap and treat that slice as `BLOCKED`.
