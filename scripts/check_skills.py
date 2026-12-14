@@ -7,8 +7,8 @@ Enforces:
     allowed keys, and name == <parent-dir>.
   - auto-trigger: only pangu/SKILL.md may omit 'disable-model-invocation: true'.
   - catalog: every pangu/playbooks/*.md is listed in pangu/SKILL.md.
-  - playbook-gates: code-editing playbooks link to task branch isolation and
-    include the verification audit link in "Report the outcome".
+  - playbook-gates: check branch isolation, verification audit links, ordered
+    feature gates, and direct links to the feature design check.
   - rebase-safety: every 'git rebase --onto' command passes '--no-update-refs'.
 
 Run locally and in CI with:
@@ -32,6 +32,21 @@ LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)")
 HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$")
 FENCE_RE = re.compile(r"^(`{3,}|~{3,})")
 REBASE_CMD_RE = re.compile(r"\bgit\s+rebase\b[^`|\n;&]*")
+
+
+FEATURE_INTEGRATION = "## Gate 5. Integrate and verify"
+FEATURE_GATES = {
+    "## Gate 1. Product contract": ("../../product-design/SKILL.md#when-to-run-and-status-values",),
+    "## Gate 2. Architecture": (
+        "../../architect/SKILL.md#present-the-settled-architecture",
+        "../../arena/SKILL.md#when-to-run-and-exemptions",
+    ),
+    "## Gate 3. Throughput checkpoint and prerequisites": (
+        "../../agent-dispatch/SKILL.md#throughput-checkpoint",
+    ),
+    "## Gate 4. Implement with TDD": ("../../agent-dispatch/SKILL.md#feature-design-check",),
+    FEATURE_INTEGRATION: (),
+}
 
 
 def github_slug(heading: str) -> str:
@@ -314,40 +329,82 @@ def check_catalog(root: pathlib.Path) -> list[str]:
     return errors
 
 
+def section_links(path: pathlib.Path) -> Iterator[tuple[str, set[str]]]:
+    if not path.is_file():
+        return
+    heading = ""
+    links: set[str] = set()
+    for line in unfenced_lines(path):
+        if line.startswith(("# ", "## ")):
+            yield heading, links
+            heading = line.rstrip()
+            links = set()
+        links.update(LINK_RE.findall(strip_inline_code(line)))
+    yield heading, links
+
+
+def check_feature_gates(rel: str, sections: list[tuple[str, set[str]]]) -> list[str]:
+    errors: list[str] = []
+    gates = [heading for heading, _ in sections if heading.startswith("## Gate ")]
+    if gates != list(FEATURE_GATES):
+        errors.append(
+            f"[PLAYBOOK_GATE] {rel}: found gate headings {gates}. "
+            f"Fix: use these exact headings once each in order: {list(FEATURE_GATES)}."
+        )
+    for heading, links in sections:
+        for target in FEATURE_GATES.get(heading, ()):
+            if target not in links:
+                errors.append(
+                    f"[PLAYBOOK_GATE] {rel}: missing direct link under '{heading}'. "
+                    f"Fix: add a Markdown link to '{target}' in that section."
+                )
+    return errors
+
+
 def check_playbook_gates(root: pathlib.Path) -> list[str]:
     errors: list[str] = []
     isolation = "../SKILL.md#task-branch-isolation"
     audit = "../../verify/SKILL.md#step-6-record-the-verdict-and-hand-off"
     integration_sections = {
-        "feature": "## Gate 5. Integrate and verify",
+        "feature": FEATURE_INTEGRATION,
         "bug-fix": "## Integrate and verify",
         "refactoring": "## Integrate and verify",
         "perf-forensics": "## Verify and deliver",
     }
     for name, section in integration_sections.items():
         rel = f"pangu/playbooks/{name}.md"
-        path = root / rel
-        links: set[str] = set()
-        report_links: set[str] = set()
-        in_report = False
-        lines = unfenced_lines(path) if path.is_file() else ()
-        for line in lines:
-            if line.startswith("## "):
-                in_report = line.rstrip() == "## Report the outcome"
-            targets = LINK_RE.findall(strip_inline_code(line))
-            links.update(targets)
-            if in_report:
-                report_links.update(targets)
-        if isolation not in links:
+        sections = list(section_links(root / rel))
+        if name == "feature":
+            errors.extend(check_feature_gates(rel, sections))
+        if not any(isolation in links for _, links in sections):
             errors.append(
                 f"[PLAYBOOK_GATE] {rel}: missing task branch isolation link. "
                 f"Fix: add [Task branch isolation]({isolation}) under '{section}'."
             )
-        if audit not in report_links:
+        if not any(heading == "## Report the outcome" and audit in links for heading, links in sections):
             errors.append(
                 f"[PLAYBOOK_GATE] {rel}: missing verification audit link. "
                 f"Fix: add [compact verification audit block]({audit}) under '## Report the outcome'."
             )
+
+    design = "../agent-dispatch/SKILL.md#feature-design-check"
+    for rel in ("pangu/worker.md", "architect/SKILL.md", "verify/SKILL.md"):
+        if not any(design in links for _, links in section_links(root / rel)):
+            errors.append(
+                f"[PLAYBOOK_GATE] {rel}: missing direct feature design check link. "
+                f"Fix: add [Feature design check]({design})."
+            )
+
+    dispatch = "agent-dispatch/SKILL.md"
+    script = "scripts/check_design_gate.py"
+    if not any(
+        heading == "## Feature design check" and script in links
+        for heading, links in section_links(root / dispatch)
+    ):
+        errors.append(
+            f"[PLAYBOOK_GATE] {dispatch}: missing feature design check script link. "
+            f"Fix: add [Design gate checker]({script}) under '## Feature design check'."
+        )
     return errors
 
 
