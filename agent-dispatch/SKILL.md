@@ -54,6 +54,37 @@ Use a batch when multiple sessions coordinate one delivery or worktree builds co
 
 **Audit proof.** Bind command, stage, timing and exit status to the revisions and exact commit. Reuse results only when test scope and environment still match and [re-verification depth](../verify/SKILL.md#re-verification-depth) permits it. These checks apply only to participating calls. They cannot intercept T3 dispatch or arbitrary shell commands. Audit for bypasses and rerun uncovered checks through the executor.
 
+### Run a batch
+
+Use Python 3.9 or later on a local POSIX host. Set `D` to the absolute path of the main checkout's `agent-dispatch/scripts` folder. All participants must share the same private local `PANGU_STATE_DIR` (default `~/.local/state/pangu`, mode 0700). Keep it outside worktrees. [Batch control](scripts/batch.py) keys each plan by Git common directory and batch name. Use a fresh name for each delivery.
+
+From the clean integration base, load a JSON plan with `init -` (stdin) or `init plan.json`. This example reserves a final verification task.
+
+```sh
+python3 -B "$D/batch.py" wave init - <<'JSON'
+{
+  "batch_revision": 1,
+  "excluded_scope": ["vendor/"],
+  "open_decisions": [],
+  "tasks": {
+    "wire": {"task_revision": 1, "writes": ["src/wire.py"]},
+    "client": {"task_revision": 1, "writes": ["src/client.py"], "depends_on": ["wire"]},
+    "audit": {"task_revision": 1, "writes": [], "depends_on": ["client"]}
+  }
+}
+JSON
+python3 -B "$D/batch.py" wave status
+```
+
+Use literal repo-relative files or directory prefixes. Use an empty `writes` list for a reader. Include an explicit final reader depending on every terminal task for integrated verification. Keep the source plan. Store task-specific assumptions in each task's `open_decisions` list. Use stable strings with a decision ID and source. Keep confirmation evidence in the decision log.
+
+1. From the intended base, reserve one ready task before dispatch. Use `python3 -B "$D/batch.py" wave claim wire 1 1 pool-id` with the actual quota pool ID. The numbers are batch and task revisions. Each active worker needs a separate claim. Idle coordinators hold none. For a pool outage, record the observed reset interval in seconds with `wave cooldown pool-id 3600`. Check `status` for active cooldowns.
+2. Pass the absolute script paths, claim and expected full commit SHA to the worker. Before edits run `python3 -B "$D/batch.py" wave check wire 1 1 "$expected_head"`. Compare its write scope with the brief. Use the [executor](scripts/batch_run.py) for each heavy command, for example `python3 -B "$D/batch_run.py" wave wire 1 1 red -- python3 -m unittest tests.test_wire`. Choose `scaffold`, `red`, `green`, `module`, `verify` or `benchmark`. Check the expected assertion for Red. Use `--timeout 900` before the batch name to change the default 3,600-second budget for waiting and execution. Save stdout as a JSON receipt and redact stderr before sharing. Keep the exact redacted command. Set `--env-fingerprint` to the relevant toolchain, SDK and build settings before considering reuse. Never reuse dirty-tree results or infer equivalence from a digest alone. Inspect wrappers for inner job overrides. The executor limits recognized direct commands and environment variables only.
+3. After independent verification, run `python3 -B "$D/batch.py" wave complete wire 1 1 "$(git rev-parse HEAD)" "$review_receipt"` in the task checkout. The coordinator audits each receipt reference. The script checks presence only. Merge reviewed histories so the next base contains the completed heads. A cherry-pick alone lacks that ancestry. Repeat for each ready task, including the final reader on the combined head.
+4. On the verified integration branch run `python3 -B "$D/batch.py" wave integrate 1 "$(git rev-parse HEAD)" "$integration_receipt"`, then `python3 -B "$D/batch.py" wave ship 1`. Read the JSON `draft` and `open_decisions` fields even on exit zero. This command never publishes or grants merge authority.
+
+Use `wave resume` to read saved state. After confirming a worker has stopped, `wave release wire 1 1` frees its claim and advances its task revision. For scope changes stop affected work and drain all active claims before `wave replan updated.json`. Increment the batch revision by one. Use current task revisions and bump any whose behavior changed without a path change. List removed decisions in `resolved_decisions` with matching evidence in the log. Replanning clears all claims and integration proof. Read back revisions before redispatch. Reuse only still-valid completed results.
+
 ## Model routing and concurrency
 
 - Call `orchestrator_capabilities` once per thread before the first `delegate_task`, and again only after an error or provider change.
