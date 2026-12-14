@@ -66,7 +66,9 @@ def authorize(name, task, rev, task_rev, stage):
     require(isinstance(name, str) and stage in STAGES, "invalid batch or stage")
     try:
         with closing(connect(readonly=True)) as db:
-            current(load(db, repository(), name), task, rev, task_rev)
+            state = load(db, repository(), name)
+            current(state, task, rev, task_rev)
+            git("merge-base", "--is-ancestor", state["claims"][task]["base"], "HEAD")
     except ERRORS as error:
         raise ValueError(f"batch unavailable: {error}") from error
 
@@ -202,7 +204,8 @@ def ship(state):
             head = evidence["head"]
             if git("ls-tree", "--full-tree", "-z", head, "--", path):
                 for line in git("cat-file", "blob", f"{head}:{path}").splitlines():
-                    if "Assumed default (TBD)" in line:
+                    if ("Assumed default (TBD)" in line or "Proposed default (TBD)" in line
+                            or re.match(r"\s*-\s*Status\s*:\s*(Draft|Assumed)\b", line, re.I)):
                         pending.add(f"{path}: {line.strip()}")
     return dict(head=evidence["head"], draft=bool(pending), open_decisions=sorted(pending))
 
