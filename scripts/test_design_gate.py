@@ -17,12 +17,12 @@ OPT_OUT = "Explicit user opt-out"
 
 
 def product_exemption(rule):
-    return dict(status="EXEMPT", rule=rule, reason="Correct a settings typo",
+    return dict(revision=2, status="EXEMPT", rule=rule, reason="Correct a settings typo",
                 new_user_behavior=False, contract_change=False, product_trigger=False)
 
 
 def arena_exemption(rule, hard_trigger=False):
-    return dict(status="EXEMPT", rule=rule, hard_trigger=hard_trigger,
+    return dict(revision=2, status="EXEMPT", rule=rule, hard_trigger=hard_trigger,
                 evidence="Only the existing settings label changes")
 
 
@@ -41,14 +41,14 @@ class DesignGateTests(unittest.TestCase):
         self.record = {
             "scope_revision": 2,
             "scope": "Add Google Live Voice selection to translation settings",
-            "product_design": dict(status="RUN", contract=CONTRACT,
+            "product_design": dict(revision=2, status="RUN", contract=CONTRACT,
                                    commit=self.commit_contract("- Status: Agreed")),
-            "arena": dict(status="RAN", evidence="Synthesis 2 chose a static allowlist"),
-            "architecture": dict(status="SETTLED", handoff="Main thread message 15",
+            "arena": dict(revision=2, status="RAN", evidence="Synthesis 2 chose a static allowlist"),
+            "architecture": dict(revision=2, status="SETTLED", handoff="Main thread message 15",
                                  candidates="Static vs cloud catalog", signatures="voice(id)",
                                  seam="VoiceStore", files="Settings.swift", defaults="None",
                                  checks="Reject unknown voice IDs"),
-            "throughput": dict(blocking="VoiceStore", independent="Labels",
+            "throughput": dict(revision=2, blocking="VoiceStore", independent="Labels",
                                shared="Settings.swift", split="Store then UI"),
         }
 
@@ -84,11 +84,33 @@ class DesignGateTests(unittest.TestCase):
     def test_scope_revision(self):
         self.check_gate(False, revision=3)
         self.record.update(scope_revision=3, scope="Add credential-backed voice discovery")
+        self.check_gate(False, revision=3)
+        for key in ("product_design", "arena", "architecture", "throughput"):
+            self.record[key]["revision"] = 3
+        self.record["product_design"]["commit"] = self.commit_contract(
+            "- Status: Agreed\nLoad the catalog only on request with a stored key.")
+        self.record["architecture"].update(handoff="Main thread message 45",
+                                           seam="Injected catalog client", checks="Retry offline lookup")
+        self.record["arena"]["evidence"] = "Synthesis 3 chose a cloud catalog"
         self.check_gate(True, revision=3)
+        for key in ("product_design", "arena", "architecture", "throughput"):
+            with self.subTest(stale=key):
+                self.record[key]["revision"] = 2
+                self.check_gate(False, revision=3)
+                self.record[key]["revision"] = 3
         for value, revision in [(True, 1), (2.0, 2), ("2", 2), (0, 0), (-1, -1)]:
             with self.subTest(value=value):
                 self.record["scope_revision"] = value
                 self.check_gate(False, revision=revision)
+
+    def test_documented_example(self):
+        instructions = (CLI.parents[1] / "SKILL.md").read_text(encoding="utf-8")
+        example = instructions.split("<<'JSON'\n", 1)[1].split("\nJSON\n", 1)[0]
+        self.check_gate(True, revision=1, raw=example)
+
+    def test_reuse_cannot_override_contract_change(self):
+        self.record["product_design"].update(status="REUSE", contract_change=True)
+        self.check_gate(False)
 
     def test_malformed_input(self):
         for raw in ("", "{", "[]", "null", "{}", '{"architecture":42}', "true"):
