@@ -105,7 +105,8 @@ class DesignGateTests(unittest.TestCase):
 
     def test_documented_example(self):
         instructions = (CLI.parents[1] / "SKILL.md").read_text(encoding="utf-8")
-        example = instructions.split("<<'JSON'\n", 1)[1].split("\nJSON\n", 1)[0]
+        section = instructions.split("\n## Feature design check\n", 1)[1].split("\n## ", 1)[0]
+        example = section.split("<<'JSON'\n", 1)[1].split("\nJSON\n", 1)[0]
         self.check_gate(True, revision=1, raw=example)
 
     def test_reuse_cannot_override_contract_change(self):

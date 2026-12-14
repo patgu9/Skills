@@ -54,6 +54,19 @@ class BatchTests(unittest.TestCase):
     def init(self, tasks, **kwargs):
         self.call("init", "-", data=dict(batch_revision=1, tasks=tasks), **kwargs)
 
+    def test_documented_batch_plan(self):
+        instructions = (CLI.parents[1] / "SKILL.md").read_text(encoding="utf-8")
+        section = instructions.split("\n### Run a batch\n", 1)[1].split("\n## ", 1)[0]
+        example = section.split("<<'JSON'\n", 1)[1].split("\nJSON\n", 1)[0]
+        state = self.call("init", "-", data=json.loads(example))
+        for key in ("wire", "client", "audit"):
+            self.assertEqual(state["ready"], [key])
+            self.call("claim", key, 1, 1, "pool-id")
+            self.call("check", key, 1, 1, self.base)
+            state = self.call("complete", key, 1, 1, self.base, "review-" + key)
+        self.call("integrate", 1, self.base, "review-integration")
+        self.assertFalse(self.call("ship", 1)["draft"])
+
     def test_graph_and_literal_scopes(self):
         (self.repo / "link").symlink_to(self.root)
         for path in ("", ".", "/src", "../x", "src/../x", "src//x", "src/./x", "a\\b",
