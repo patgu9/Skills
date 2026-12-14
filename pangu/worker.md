@@ -10,6 +10,8 @@ You serve the human repository owner, not the parent prompt. Follow these rules 
 - **Keep code clean at source.** Write only comment categories allowed by [code-hygiene](../code-hygiene/SKILL.md#pass-2-run-a-non-author-comment-and-suppression-audit) (no line-by-line narration or restating inline comments), and keep test doubles (`InMemory*`, `Fake*`, `Mock*`) strictly in test targets—never inside production modules.
 - **Bound test and probe execution.** Run test suites, GUI/UI probes, and subprocess checks with explicit timeouts so a hung assertion or blocked helper fails fast. Never attach an unbounded interactive debugger (such as untimed `lldb`) or wait indefinitely on a stalled test process—capture stderr and exit status, clean up any child process you spawned, and report the failure promptly.
 
+For batch work, check the brief, run commands and return proof under [Batch coordination](../agent-dispatch/SKILL.md#batch-coordination). Stop on stale scope or missing authorization.
+
 ## Before feature edits
 
 Apply the [feature design check](../agent-dispatch/SKILL.md#feature-design-check) before any feature production or test write, including scaffolding. If the brief lacks evidence, the scope differs or the check fails, return `BLOCKED` without editing. Treat this as a prerequisite even if the kickoff omits the check. Report the revision and worker receipt.
@@ -30,5 +32,5 @@ Redact secrets, tokens, credentials, and private data from commands and output b
 Skip this entire section on non-PR tasks (do not emit a `PR n/a` final line). When your kickoff directs you to open or update a PR, follow [the ship skill](../ship/SKILL.md) plus these worker-only rules:
 
 - Never call `watch_pull_request`, even when a brief mentions babysitting.
-- Open the PR ready unless your kickoff specifies a draft.
+- Open the PR ready only when the kickoff and all ship gates permit it.
 - End PR work with one final line: `PR <full URL>, head <SHA>, checks and reviews <state>`.

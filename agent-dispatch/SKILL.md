@@ -33,6 +33,27 @@ Route worker work by task type:
 | Read-only lookup needing MCP (`t3_thread_read`, `pull_request_*`), network, shell, git, cross-vendor routing, or no native role | `delegate_task`, `role: "research"`, `isolation: "shared"` | Use for thread, PR, and forge lookups. |
 | `arena` runners, `arena` judges, `verify` single or swarm lanes | `delegate_task`, `mode: "async"` | Pick distinct vendor families when available. |
 
+## Batch coordination
+
+Use a batch when multiple sessions coordinate one delivery or worktree builds compete on one machine. Start distinct top-level sessions only on explicit user request. Otherwise coordinate delegates from one main thread. Batch limits and shared cooldowns take precedence over standalone defaults below. Keep all design, TDD, independent verification and delivery gates.
+
+**Plan before dispatch.** One coordinator pins the base, scope, exclusions and batch revision. Build a dependency DAG with task IDs, owners, task revisions, prerequisites, write paths and shared contracts. Reject cycles and unordered overlapping writes. Give each shared file, interface or mutable resource one active writer, even across branches. In wave zero, settle shared contracts and integrate reviewed prerequisites. Release dependents on the integrated base only when their prerequisites pass. Waiting sessions may research or plan tests within budget.
+
+**Share capacity.** Count active work across batches, repositories, top-level sessions and nested workers for the same user on the machine. Use one shared state directory. Reserve capacity before dispatch and release it on completion or cancellation.
+
+- Allow up to 4 readers and 3 writers in total. A child consumes a slot from the same pool.
+- Route heavy commands through the shared executor, including builds, full tests and packaging. Allow one heavy command with at most 2 compiler jobs. Run benchmarks exclusively. Bound queue waits and command runtime.
+- Prioritize Red and minimal blocking tests, then Green and local regression, module verification, then full regression and packaging. Raise priority with wait time to prevent starvation.
+- Record quota pool failures and cooldowns for all sessions. Check before dispatch and retry only after reset where permitted. Reuse approved contracts by ID and revision, and toolchain probes only for matching environments. Review differences and retain the [feature design check](#feature-design-check).
+
+**Propagate changes.** Pass the batch and task IDs, both revisions, base, exclusions, write scope and dependencies in each brief. Check authorization and the expected Git head before edits, when queued work starts and before integration or delivery. On scope change, advance the batch revision. Identify affected tasks and transitive dependents, advance their task revisions and revoke stale permissions and proof. Stop obsolete work, update exclusions and repeat affected gates. Reject stale receipts and check actual changed paths against ownership and exclusions.
+
+**Track decisions.** Roll up decisions from every task, contract diff and [decision log](../decision-log/SKILL.md) before integration and each delivery action. Bind the rollup to both revisions and the exact heads. Deduplicate by decision and retain sources, owner, status and confirmation evidence. Missing or stale evidence blocks clearance. Unresolved product assumptions, including `Assumed default (TBD)`, mean draft-only when publication is authorized. List them in handoff and PR. Never promote or merge until resolved and rechecked.
+
+**Recover state.** Each owner records structured status on transitions with IDs, revisions, dependencies, branch, worktree, base, head, blockers, open decisions and receipt references. Aggregate on completion events. Read transcripts for gaps, conflicts or audit. On resume, reconcile live workers, queue, Git and receipts before reclaiming abandoned slots or retrying. Preserve dirty work.
+
+**Audit proof.** Bind command, stage, timing and exit status to the revisions and exact commit. Reuse results only when test scope and environment still match and [re-verification depth](../verify/SKILL.md#re-verification-depth) permits it. These checks apply only to participating calls. They cannot intercept T3 dispatch or arbitrary shell commands. Audit for bypasses and rerun uncovered checks through the executor.
+
 ## Model routing and concurrency
 
 - Call `orchestrator_capabilities` once per thread before the first `delegate_task`, and again only after an error or provider change.
@@ -49,7 +70,7 @@ Route worker work by task type:
   - Never replace independent `verify` or `interrogate` with a main-thread self-check. If no distinct non-author vendor family remains, report `BLOCKED` or flag the missing review. If no `pangu-models.md` exists, remind the user once that `/setup` pins working models.
 - Report every missing model or vendor family. Never substitute another vendor silently or mislabel a same-vendor review as cross-vendor.
 - Pick distinct enabled vendor families for cross-vendor panels (`arena`, `interrogate`, `verify`, `decision-log`), preferring one flagship per family (Google, Anthropic, OpenAI, DeepSeek).
-- Cap async waves at 4 to 6 concurrent workers (2 or 3 workers are valid when fewer independent lanes exist). For compile-heavy worktrees (such as Rust, Swift, C++, or full app builds), cap concurrent builders at **2 to 3**. Split large greenfield surfaces along settled contract boundaries (for example, protocol/core logic versus UI/packaging) instead of assigning a monolithic multi-subsystem build to one worker.
+- For standalone work, cap async waves at 4 to 6 concurrent workers (2 or 3 workers are valid when fewer independent lanes exist) and compile-heavy builders at 2 to 3. For competing builds apply [Batch coordination](#batch-coordination). Split large greenfield surfaces along settled contract boundaries (for example, protocol/core logic versus UI/packaging) instead of assigning a monolithic multi-subsystem build to one worker.
 - While any `implementation`, `test`, or `verify` worktree worker is running, never run full builds, packaging (`build.sh`), or full test or lint suites (`cargo test`, `swift test`, `lint.sh`) in the main thread. Remove temporary main-thread `/tmp` probe directories before handback unless saved as requested visual evidence.
 - Wait reactively for completion notifications. Never poll `task_status`. Cancel unneeded runs with `task_cancel`.
 - Start a fresh `delegate_task` for every new review, re-check, fix round, retry, or next queue item. Never use `t3_thread_send` for delegate reviews. Forward the original brief, later directives, prior findings, prior branch, and any exact environment variables, flags, or toolchain invocations a prior verifier used to reproduce a failing check (redacting any secrets, tokens, or credentials from prior receipts first).

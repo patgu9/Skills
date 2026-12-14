@@ -21,7 +21,7 @@ Split work into atomic, verifiable units ordered riskiest unknown first:
 1. Open the decision log with [decision-log](../../decision-log/SKILL.md) (`decisions.tsv`, or `.audit/<slug>.tsv` for parallel efforts) and pass that resolved path to downstream handoffs.
 2. Apply the [product decision](../../product-design/SKILL.md#when-to-run-and-status-values) in `unattended` mode before planning. Apply the [feature design check](../../agent-dispatch/SKILL.md#feature-design-check) to each feature unit before edits.
 3. Evaluate [arena](../../arena/SKILL.md#when-to-run-and-exemptions) for top-level cross-PR architecture before decomposing units, and run [architect](../../architect/SKILL.md) (including its pre-selection `arena` gate) before every `feature` unit and cross-boundary change.
-4. Assign disjoint file sets to parallel workstreams.
+4. Assign disjoint file sets to parallel workstreams. Apply [Batch coordination](../../agent-dispatch/SKILL.md#batch-coordination) for dependencies, capacity, status and delivery decisions across sessions or competing builds.
 5. Branch independent PRs off trunk. Stack only when a PR depends on a lower PR. Restack upper agent-owned non-shared branches locally using [ship](../../ship/SKILL.md#transplant-a-stacked-branch), pushing only under `publish-pr` (never push under `local-only`).
 
 ## Execute and verify in parallel

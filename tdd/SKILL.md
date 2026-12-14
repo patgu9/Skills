@@ -28,6 +28,8 @@ Match the TDD proof to the change type.
 
 ## Cycle rules
 
+For batch work, use the executor and stage priorities in [Batch coordination](../agent-dispatch/SKILL.md#batch-coordination). Keep Red and Green receipts separate.
+
 1. **Red.** Run the smallest behavior test and confirm the expected assertion fails. Reject failures from syntax errors, broken imports, or missing fixtures. In strongly-typed languages (Rust, Go, TypeScript), put compile-only zero-logic type/signature stubs in a preceding scaffolding commit rather than mixing large fake implementations into the Red commit or using lint-banned `todo!()` placeholders. Record the exact command and failing output, then commit the Red test.
 2. **Green.** Commit the minimal production change that makes the Red test pass and keeps existing tests green. Git history must place the Red commit before the Green commit.
 3. **Refactor.** Refactor in green commits.

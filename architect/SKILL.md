@@ -64,6 +64,8 @@ Present this compact labeled block in the main thread:
 
 ## Sequence foundations and hand off
 
+For batch work, map shared contracts and write paths to the dependency graph in [Batch coordination](../agent-dispatch/SKILL.md#batch-coordination).
+
 For a behavior-preserving refactor, hand off the **design-only** decision first so [the refactoring playbook](../pangu/playbooks/refactoring.md) commits its behavior pin on the unchanged tree before any code edit runs.
 
 For features and non-refactor changes:

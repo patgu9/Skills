@@ -41,6 +41,8 @@ Read the last rows before writing in a later turn. Append a `start` row first wh
 
 ## Audit this run
 
+For batches, supply this run's decisions and evidence to the rollup in [Batch coordination](../agent-dispatch/SKILL.md#batch-coordination).
+
 Before the final report, audit this run's stretches (each starting at this run's `start` row or row 1, ending at the next foreign `start` row) against git history, artifacts, and `t3_thread_read`:
 
 - Verify every row maps to a real decision or action and every `evidence` pointer resolves and proves the claim.

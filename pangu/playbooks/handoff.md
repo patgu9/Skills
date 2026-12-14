@@ -2,6 +2,8 @@
 
 Resume prior work from a thread or branch, or pause an active session at a clean boundary.
 
+For a batch, save the task record at pause and apply [Batch coordination](../../agent-dispatch/SKILL.md#batch-coordination) recovery before resuming.
+
 ## Resume prior work
 
 1. **Read the prior record.** Read linked T3 threads via `t3_thread_read` (or run [recall](../../recall/SKILL.md) for multi-thread work). Inspect `git status`, `git log`, `git diff`, and any active decision log (`decisions.tsv` or `.audit/<slug>.tsv`). Delegate long transcript review under [agent-dispatch](../../agent-dispatch/SKILL.md).

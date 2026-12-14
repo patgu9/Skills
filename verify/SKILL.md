@@ -38,6 +38,8 @@ Verify actual written state, output, or diffs directly on the integrated `HEAD` 
 
 ## Step 4. Run independent verification
 
+For batches, have the non-author verifier audit revisions, actual write scope, decision evidence and executor receipts against [Batch coordination](../agent-dispatch/SKILL.md#batch-coordination). Report proven bypasses as `ISSUES` and missing proof as `BLOCKED`.
+
 Compute the whitespace-sensitive diff identity with `git diff <merge-base>..<head> | git patch-id --verbatim` and bind receipts to `<head>`, `<merge-base>`, and changed symbols and hunk context.
 
 ### Re-verification depth

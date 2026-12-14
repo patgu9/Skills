@@ -9,6 +9,7 @@ Route every non-trivial development task to one active stage or playbook. Load c
 
 ## Startup and lazy loading
 
+- Check [Batch coordination](../agent-dispatch/SKILL.md#batch-coordination) before dispatch when sessions share a goal or worktrees compete for build capacity.
 - **First reply.** Restate the user's goal and smallest target outcome in plain words. Proceed on reversible steps without asking permission, except when [product-design](../product-design/SKILL.md#when-to-run-and-status-values) triggers in `interactive` mode (where direction and contract alignment take precedence) or when diverging materially from an architecture already documented in the repository.
 - **On-demand requirement deepening.** When domain terms, problem framing, or acceptance bounds are unclear on any task type, load [reframe](../reframe/SKILL.md), [sharpen](../sharpen/SKILL.md), or [in-your-own-words](../in-your-own-words/SKILL.md). When invoked inside `pangu` or `product-design`, continue with the rewritten prompt instead of stopping.
 - **On-demand context rebuilding.** When existing architecture, design history, or recent threads are unclear on any task type, load [how](../how/SKILL.md), [why](../why/SKILL.md), [teach](../teach/SKILL.md), or [recall](../recall/SKILL.md).

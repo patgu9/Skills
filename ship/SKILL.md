@@ -10,6 +10,7 @@ Deliver verified changes as ready PRs and land authorized stacks bottom-up. Run 
 
 ## Entry and merge gates
 
+- For batch work, apply the [Batch coordination](../agent-dispatch/SKILL.md#batch-coordination) decision rollup before publication, promotion or merge. Its draft-only result overrides the ready default.
 - Require a non-author `PASS` or `PASS+NOTES` verdict from [the verify skill](../verify/SKILL.md) for every PR. Never accept green CI or bot approval in its place.
 - Never merge any PR without explicit user authorization.
 - Only the main thread calls `watch_pull_request` and `unwatch_pull_request`. Workers never do. Call `unwatch_pull_request` for every watched PR before handing back on any stop, pause, mismatch, stall, or ceiling.

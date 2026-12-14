@@ -9,6 +9,7 @@ Enforces:
   - catalog: every pangu/playbooks/*.md is listed in pangu/SKILL.md.
   - playbook-gates: check branch isolation, verification audit links, ordered
     feature gates, and direct links to the feature design check.
+  - batch-links: require one batch coordination heading and direct caller links.
   - rebase-safety: every 'git rebase --onto' command passes '--no-update-refs'.
 
 Run locally and in CI with:
@@ -408,6 +409,31 @@ def check_playbook_gates(root: pathlib.Path) -> list[str]:
     return errors
 
 
+def check_batch_links(root: pathlib.Path) -> list[str]:
+    errors: list[str] = []
+    owner = "agent-dispatch/SKILL.md"
+    headings = [heading for heading, _ in section_links(root / owner)]
+    if headings.count("## Batch coordination") != 1:
+        errors.append(f"[BATCH_LINK] {owner}: use exactly one '## Batch coordination' heading.")
+
+    for rel in (
+        "pangu/SKILL.md",
+        "pangu/worker.md",
+        "pangu/playbooks/autopilot.md",
+        "pangu/playbooks/handoff.md",
+        "architect/SKILL.md",
+        "verify/SKILL.md",
+        "decision-log/SKILL.md",
+        "ship/SKILL.md",
+        "tdd/SKILL.md",
+    ):
+        prefix = "../" * len(pathlib.Path(rel).parent.parts)
+        target = f"{prefix}{owner}#batch-coordination"
+        if not any(target in links for _, links in section_links(root / rel)):
+            errors.append(f"[BATCH_LINK] {rel}: add [Batch coordination]({target}).")
+    return errors
+
+
 def check_rebase_safety(root: pathlib.Path, md_files: list[pathlib.Path]) -> list[str]:
     errors: list[str] = []
     for md in md_files:
@@ -434,7 +460,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--rule",
-        choices=["all", "links", "frontmatter", "auto-trigger", "catalog", "playbook-gates", "rebase-safety"],
+        choices=["all", "links", "frontmatter", "auto-trigger", "catalog", "playbook-gates", "batch-links", "rebase-safety"],
         action="append",
         help="Run only selected rule(s). Defaults to 'all'.",
     )
@@ -463,6 +489,8 @@ def main(argv: list[str] | None = None) -> int:
         errors.extend(check_catalog(root))
     if run_all or "playbook-gates" in rules:
         errors.extend(check_playbook_gates(root))
+    if run_all or "batch-links" in rules:
+        errors.extend(check_batch_links(root))
     if run_all or "rebase-safety" in rules:
         errors.extend(check_rebase_safety(root, md_files))
 
