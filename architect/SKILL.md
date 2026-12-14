@@ -49,18 +49,18 @@ Check every candidate shape against these rules:
 
 ## Present the settled architecture
 
-End the upfront gate **before dispatching the first implementation worker — and again whenever a mid-flight scope change alters settled types, boundaries, or defaults before dispatching a replacement worker**. Never defer the `arena` gate decision, candidate comparison, test seam, file scope, or unconfirmed defaults to the final closeout, never collapse them into vague prose alongside dispatch, and **never put those specifics only inside a `delegate_task` prompt without presenting them in the main thread first**.
+Present this handoff in the main thread before the first production, prerequisite or test edit for the current scope. A worker brief or final report alone cannot satisfy this step. An `arena` exemption never exempts `architect`.
 
 Present this compact labeled block in the main thread:
 
-- **`product-design` gate:** `RUN (<contract path & commit SHA>)` or `EXEMPT (<exact matched skip rule from product-design/SKILL.md>)`.
+- **`product-design` gate:** `RUN` or `REUSE` with contract path, commit and relevant IDs, or `EXEMPT` with the exact [skip rule](../product-design/SKILL.md#when-to-run-and-status-values) and reason.
 - **`arena` gate:** `RAN (<chosen base & synthesis summary>)` or `EXEMPT (<exact matched skip rule from arena/SKILL.md>)`.
 - **Candidate shapes & rationale:** Compare the `arena` synthesis and rejected candidates when `arena: RAN`, or two genuinely viable main-thread candidate shapes when `arena: EXEMPT`. Whenever the chosen design diverges from an architecture or constraint documented in repo `README`s, ADRs, `AGENTS.md`/`CLAUDE.md`, or enforced guards, include that documented baseline, explain the tradeoff, and include the doc/guard update in file scope.
 - **Settled types & signatures:** Core data structures, concrete types, wire/IPC/FFI/packaging contracts, and function signatures.
 - **Module boundary & test seam:** Chosen isolation boundary and injectable seam for [the tdd skill](../tdd/SKILL.md).
 - **Files in scope:** Explicit list of in-scope files/directories (not just high-level subsystem names).
 - **Assumed defaults:** Active `Assumed default (TBD): <value>, <reason>` entries from `doc/<slug>/product-design.md`, `decisions.tsv` (when active), or unconfirmed user-facing/policy defaults chosen when `product-design` was skipped (such as effect timing, filtering/fallback rules, CLI/env naming, timeout thresholds, or debug-log redaction). Never report `None` when unconfirmed defaults were chosen; carry every entry through `tdd`, `verify`, and [ship](../ship/SKILL.md).
-- **Pre-ship outcome checks:** When `product-design` was skipped on a feature with user-facing surface, name **1 to 3 falsifiable Pre-ship outcome checks** proving the user's core goal on the real channel (not merely initialization smoke tests) for [verify](../verify/SKILL.md) Step 3 (otherwise cite the contract's `Pre-ship` `SC<n>` IDs).
+- **Pre-ship outcome checks:** Cite relevant `Pre-ship` `SC<n>` IDs. For exempt work or contracts without such IDs, name 1 to 3 falsifiable checks of the core goal on the real channel for [verify](../verify/SKILL.md) Step 3.
 
 ## Sequence foundations and hand off
 
@@ -82,4 +82,4 @@ Pause and redesign types or boundaries instead of patching symptoms when any of 
 
 When architecture or implementation exposes a contradiction, infeasible bound, or missing external contract case in `doc/<slug>/product-design.md`, do not invent behavior. Route back to [the product-design skill](../product-design/SKILL.md) to update and commit the contract first, then update types and Red tests under [the tdd skill](../tdd/SKILL.md).
 
-When a **mid-flight user directive expands scope or reverses a settled assumption** (even when `product-design` was `EXEMPT`), do not cancel a worker and immediately dispatch a replacement from a brief chat summary. Before dispatching the replacement worker, re-evaluate [product-design](../product-design/SKILL.md#when-to-run-and-status-values) and [arena](../arena/SKILL.md#when-to-run-and-exemptions), present an updated [settled architecture handoff](#present-the-settled-architecture), and rewrite the [Throughput checkpoint](../agent-dispatch/SKILL.md#throughput-checkpoint).
+Apply the [feature design check](../agent-dispatch/SKILL.md#feature-design-check) whenever requirements or implementation findings change the design, including work that continues with the same owner.

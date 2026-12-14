@@ -17,8 +17,8 @@ Route every non-trivial development task to one active stage or playbook. Load c
 ## Core invariants
 
 1. **Main and worker separation.** Follow [agent-dispatch](../agent-dispatch/SKILL.md). Keep framing, design, diff review, integration, and final reports in the main thread. Delegate production and test edits to isolated worktree workers with `Worker Rules`.
-2. **Narrow product design.** Run [product-design](../product-design/SKILL.md#when-to-run-and-status-values) when explicitly requested, when product direction or v1 scope is genuinely open (an idea or problem rather than a directed capability, including greenfield end-user apps or new platform shells), or when the change sets hard-to-reverse product policy, multi-step user workflows, or breaking/public external contracts. Check its exemption rules against existing contracts before skipping it for directed engineering features (including additive CLI flags, env vars, config knobs, isolated hardware/OS integrations inside an existing surface, and reversible defaults), bug fixes, pure refactors, and performance work. For exempt changes, settle the external surface and pre-ship outcome checks in [architect](../architect/SKILL.md). Never inline `prototype` inside `product-design`.
-3. **Mandatory architecture.** Run [architect](../architect/SKILL.md) after `product-design` (routing unsettled empirical forks through [prototype](playbooks/prototype.md) and multi-phase interactive scope through [multi-phase-plan](playbooks/multi-phase-plan.md) first), before every `feature` (even small ones), and before cross-boundary bug fixes or refactors. Evaluate [arena](../arena/SKILL.md#when-to-run-and-exemptions) before freezing top-level multi-PR architecture or picking a winning shape in `architect`.
+2. **Product design.** Apply the [product decision](../product-design/SKILL.md#when-to-run-and-status-values) before every feature, including new capabilities inside other playbooks. Default to design for new user behavior. Reuse an accepted contract only within its existing scope. Never inline `prototype` inside `product-design`.
+3. **Mandatory architecture.** Run [architect](../architect/SKILL.md) after `product-design` (routing unsettled empirical forks through [prototype](playbooks/prototype.md) and multi-phase interactive scope through [multi-phase-plan](playbooks/multi-phase-plan.md) first), before every `feature` (even small ones), and before cross-boundary bug fixes or refactors. Evaluate [arena](../arena/SKILL.md#when-to-run-and-exemptions) before freezing top-level multi-PR architecture or picking a winning shape in `architect`. Use the [feature design check](../agent-dispatch/SKILL.md#feature-design-check) before feature edits, including resumed work.
 4. **Universal TDD.** Follow [tdd](../tdd/SKILL.md) for every production code change (`feature`, `bug-fix`, `refactoring`, `perf-forensics`, review fixes). Only throwaway `.tmp/` prototypes are fully exempt.
 5. **Mandatory verification and delivery.** Finish every code playbook by integrating reviewed commits onto the task's working branch (never trunk; see [Task branch isolation](#task-branch-isolation)) and running [verify](../verify/SKILL.md). Enter [ship](../ship/SKILL.md) only when delivery is requested and `verify` returns `PASS` or `PASS+NOTES`.
 6. **Autonomy, candor, and hard pause line.** Proceed on reversible technical choices and state why. Push back when a premise is wrong or scope does not earn its place. Pause only for:
@@ -52,7 +52,7 @@ Pick **one** playbook for the active task (mutually exclusive; read only that fi
 
 | Playbook | When to load |
 | --- | --- |
-| [Feature](playbooks/feature.md) | New user or system capabilities after `architect` settles the technical design. |
+| [Feature](playbooks/feature.md) | New user or system capabilities. Start at the product decision. |
 | [Bug fix](playbooks/bug-fix.md) | Defects, regressions, or broken runtime behavior needing a root-cause fix and regression test. |
 | [Refactoring](playbooks/refactoring.md) | Structural code changes preserving external behavior and public contracts. |
 | [Perf and forensics](playbooks/perf-forensics.md) | Latency, throughput, memory, or incident analysis backed by measurements and profiles. |
@@ -68,7 +68,7 @@ Pick **one** playbook for the active task (mutually exclusive; read only that fi
 
 | Stage | When to load |
 | --- | --- |
-| [Product design](../product-design/SKILL.md#when-to-run-and-status-values) | Narrow product-contract gate; load only when its necessary triggers apply. |
+| [Product design](../product-design/SKILL.md#when-to-run-and-status-values) | Evaluate before every feature. Follow the decision for new, changed or existing contracts. |
 | [Architect](../architect/SKILL.md) | Technical design after `product-design`, before every `feature`, and for cross-boundary bug fixes or refactors. |
 | [Arena](../arena/SKILL.md#when-to-run-and-exemptions) | Hard-triggered architectural competitions (read-only design or worktree implementation runs) gated before shape selection in `architect` or PR splitting in `multi-phase-plan`. |
 | [Code hygiene](../code-hygiene/SKILL.md) | Language-agnostic code deslop, non-author comment and suppression cleanup, and structural elegance audit. |

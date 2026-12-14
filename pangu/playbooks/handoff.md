@@ -8,7 +8,7 @@ Resume prior work from a thread or branch, or pause an active session at a clean
 2. **Set the resume point.** Use the prior record to locate evidence, diff completed work against remaining scope, and name the exact resume point without re-running verified work.
 3. **Verify inherited claims.** Check every inherited claim against real files, tests, or commits rather than trusting self-reports.
 4. **Pick one verdict and route:**
-   - **Continue execution.** Resume remaining steps in the matching playbook.
+   - **Continue execution.** Resume remaining steps in the matching playbook. For feature work, recover the latest scope revision and run the [feature design check](../../agent-dispatch/SKILL.md#feature-design-check) before continuing edits.
    - **Deliver a finished recommendation.** Confirm via [verify](../../verify/SKILL.md). Enter [ship](../../ship/SKILL.md) only when PR publication or delivery was requested. Otherwise complete with a verified local handoff.
    - **Ratify or override a prior conclusion.** Confirm or replace earlier decisions with fresh evidence before editing.
    - **Postmortem a failed run.** Diagnose why it failed before starting a replacement.

@@ -31,7 +31,7 @@ Default run mode by caller:
 - **Earlier settled arena.** Already settled by an earlier `arena` run in the same task or top-level `multi-phase-plan` (do not re-run per PR unless reopening the settled architecture or introducing a new hard-trigger boundary).
 - **Explicit user opt-out.** User explicitly opts out of `arena`.
 
-If mid-flight scope changes invalidate the settled data model or replace a running worker under a new design, re-evaluate `arena` before dispatching the replacement worker.
+On a [scope revision](../agent-dispatch/SKILL.md#feature-design-check), reassess all triggers before choosing a design. Reuse an earlier synthesis only after confirming that it still covers the current revision. Reopen competition if the data model changes or a new hard boundary appears.
 
 Follow [agent-dispatch](../agent-dispatch/SKILL.md) for capability discovery, cross-vendor routing, and `Worker Rules`. Track six phases: Frame, Compete, Judge, Pick, Graft, Verify.
 

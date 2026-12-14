@@ -10,20 +10,25 @@ Write a plain-language, example-driven product contract at `doc/<slug>/product-d
 
 ## When to run and status values
 
-Keep this gate narrow so engineering work does not stall on abstract documentation. For new contracts, run `product-design` only when at least one condition holds:
+Before choosing a route, search `doc/*/product-design.md` for the affected screens, behaviors and interfaces. Check status, acceptance IDs and non-goals. Record one decision for the current scope. Explicit design requests and contract changes take priority over reuse.
+
+- **REUSE** an accepted, committed contract when it already specifies all requested behavior. Cite the path, commit and covering IDs. Verify readiness and session eligibility below. Use this route for implementation of settled requirements, even for a new UI. A related page alone does not prove coverage.
+- **RUN** when changing an existing contract, extending its screens or workflows, or crossing its non-goals. [Update only affected IDs](#update-an-existing-contract). Also run on an explicit request for design or revision.
+- For uncovered work, **RUN** for any condition below. If no exemption fits, resolve the uncertainty before proceeding.
 
 1. **Explicit request.** The user invokes `/product-design` or asks for a PRD, product spec, or product-direction exploration.
 2. **Open product direction or v1 scope.** The user states a problem, idea, or greenfield/major user-facing goal—including building a new end-user app or platform shell modeled on a reference product (even when phrased as a direct "build X for me" request)—where *whether to build*, *which user journey to adopt*, *v1 boundaries*, or *success criteria* are genuinely open.
 3. **Hard-to-reverse policy, multi-step UX, or public contract.** The change introduces or alters billing, quotas, pricing, SLAs, permissions/privacy/consent boundaries (such as microphone/screen capture, global hotkeys, cloud API data egress, or credential storage), multi-step interactive user journeys (e.g., 4+ states or user-facing recovery paths), or breaking/public external APIs with external consumers where wrong defaults are costly to reverse.
+4. **New user behavior.** A new user-facing capability, control, interaction, default, recovery path or changed user workflow, including CLI and configuration behavior. A clear request or a reversible implementation still needs a product decision.
 
 When condition 2 or 3 triggers in `interactive` mode on a direct build request, run at least one concise alignment round (1–3 focused decisions with recommended defaults covering v1 boundaries and permission/privacy/UX policy) before entering `architect`, unless the user explicitly opts out or runs [autopilot](../pangu/playbooks/autopilot.md).
 
-**Skip `product-design` and go straight to [architect](../architect/SKILL.md)** only when **none** of conditions 1–3 hold and one of these exact skip rules applies (cite the bold label in `product-design: EXEMPT (<exact matched skip rule>)`):
+**EXEMPT** only if none of conditions 1–4 applies and no contract changes. Cite the exact label and explain why it fits. Continue to [architect](../architect/SKILL.md).
 
-- **Directed engineering feature.** Clear engineering goal with no open v1 direction and no condition 3 policy/privacy/multi-step-UX trigger—even when adding reversible user-facing surfaces such as additive CLI flags, env vars, config knobs, JSON telemetry fields, or isolated OS/hardware integrations (settle those surfaces, `Assumed default (TBD):` edge defaults, and Pre-ship outcome checks concisely in `architect`).
-- **Small, non-interactive, or already-covered change.** Small non-interactive features, bug fixes, pure refactors, performance work, copy tweaks, or work already covered by an accepted contract below.
+- **Directed engineering feature.** Internal capability with a settled engineering goal and no change to user behavior.
+- **Small, non-interactive, or already-covered change.** Maintenance such as a copy correction, performance improvement, pure refactor or restoration of specified behavior without a new product decision. Use `REUSE` for a feature covered by a committed contract.
 
-These exemptions never apply if a change contradicts, alters, or extends a screen or workflow governed by an `Agreed` contract in `doc/<slug>/product-design.md` (or crosses its stated `Non-goals`). Follow [Update an existing contract](#update-an-existing-contract). Never declare `product-design: EXEMPT` when changing that contract or editing `product-design.md`. If `product-design` was `EXEMPT` at task start and a mid-flight user directive introduces any condition 1–3 trigger (such as new cloud API data egress, credential use, or multi-state offline/error recovery flows), re-evaluate this gate before dispatching a replacement worker.
+**Lightweight RUN.** For a small, directed change triggered only by condition 4, or a similarly bounded update to an existing screen, use a short contract or update the existing one in place. Capture the user flow, defaults, failure and recovery, and one testable example per affected acceptance rule with a `Pre-ship` outcome. Keep stable IDs. For this path, skip the three-way comparison and unused template sections. Keep the [readiness, confirmation and commit steps](#save-gate-and-hand-off). Conditions 1–3 take precedence. Revisit the decision on [scope changes](../agent-dispatch/SKILL.md#feature-design-check).
 
 | Status | Meaning and downstream rule |
 | --- | --- |

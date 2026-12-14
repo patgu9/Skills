@@ -4,11 +4,11 @@ Build a new capability through five gates. The main thread owns design, diff rev
 
 ## Gate 1. Product contract
 
-Explicitly record `product-design: RUN` or `product-design: EXEMPT (<exact matched skip rule>)` against [product-design](../../product-design/SKILL.md#when-to-run-and-status-values) before advancing to Gate 2 (and re-evaluate if mid-flight scope changes introduce new triggers or touch an `Agreed` contract). When `RUN`, complete it first; when `EXEMPT`, settle any reversible external surface, `Assumed default (TBD):` entries, and Pre-ship outcome checks in `architect`.
+Start the [scope revision](../../agent-dispatch/SKILL.md#feature-design-check) and apply [product-design](../../product-design/SKILL.md#when-to-run-and-status-values). Record `product-design: RUN`, `REUSE` or `EXEMPT` with evidence in the main thread. Complete the selected route before Gate 2.
 
 ## Gate 2. Architecture
 
-Complete [architect](../../architect/SKILL.md) and present its full labeled [settled architecture handoff](../../architect/SKILL.md#present-the-settled-architecture) (`product-design` and `arena` gates, candidate comparison, concrete types/wire/packaging contracts, test seam, explicit file scope, `Assumed default (TBD):`, and Pre-ship checks) in the main thread **before** dispatching the first — or any scope-changed replacement — implementation worker, even for small features (never hiding those specifics only inside the worker prompt). Evaluate [arena](../../arena/SKILL.md#when-to-run-and-exemptions) before picking a winning shape.
+Evaluate [arena](../../arena/SKILL.md#when-to-run-and-exemptions) before choosing a design. Complete [architect](../../architect/SKILL.md) and present its [settled architecture handoff](../../architect/SKILL.md#present-the-settled-architecture) in the main thread for this revision, even for small or product-exempt features.
 
 ## Gate 3. Throughput checkpoint and prerequisites
 
@@ -18,7 +18,7 @@ Complete [architect](../../architect/SKILL.md) and present its full labeled [set
 
 ## Gate 4. Implement with TDD
 
-Dispatch `implementation` worktree workers with `Worker Rules` under [tdd](../../tdd/SKILL.md). Start a fresh worker per fix round and never chain interrupts. For high-risk features, an independent `test` worker may commit Red tests first.
+Pass the [feature design check](../../agent-dispatch/SKILL.md#feature-design-check) before any feature writer starts, including prerequisite and Red work. Dispatch `implementation` worktree workers with `Worker Rules` under [tdd](../../tdd/SKILL.md). Start a fresh worker per fix round. An independent `test` worker may commit Red tests first.
 
 1. Derive Red tests from `F<n>-AC<m>`, `F<n>-E<m>`, and `architect` signatures (or settled scope and `architect` signatures when `product-design` was skipped).
 2. Commit Red tests while failing, then commit minimal Green code separately, then refactor in green commits.
