@@ -56,8 +56,9 @@ def authorize(args, expected):
 def limited(command):
     tool = Path(command[0]).name
     for arg in command[1:]:
-        if (re.match(r"(-j|--jobs|-jobs|--parallel|--num-workers)(=|\d|$)", arg)
-                or tool == "make" and re.fullmatch(r"-[a-zA-Z]+j\d*", arg)
+        if (re.match(r"(-j|--jobs|-jobs|--parallel|--num-workers)(=|[+-]?\d|default|$)", arg)
+                or tool in ("cargo", "make", "gmake") and re.match(r"-[a-zA-Z]+j", arg)
+                or tool == "cargo" and re.match(r"(--config=)?\s*build\.jobs\s*=", arg)
                 or arg.partition("=")[0] in LIMITS):
             raise Refused("jobs_override")
     if tool == "swift" and command[1:2] in (["test"], ["build"], ["run"]):
