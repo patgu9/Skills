@@ -169,6 +169,15 @@ def authorize(name, task, rev, task_rev, stage):
         self.finish(holder, 1, "cancelled", timeout=3)
         self.finish(self.start())
 
+    def test_cargo_test_threads_respect_budget_and_allow_serial_tests(self):
+        cargo = self.root / "cargo"
+        cargo.symlink_to("/bin/echo")
+        for flags in (["--test-threads", "8"], ["--test-threads=12"]):
+            with self.subTest(flags=flags):
+                self.finish(self.start([cargo, "test", "--", *flags]), 1, "jobs_override")
+        self.finish(self.start([cargo, "test", "--", "--test-threads=1"]))
+        self.finish(self.start([cargo, "test", "--", "--test-threads", "2"]))
+
     def test_cargo_jobs_overrides(self):
         cargo = self.root / "cargo"
         cargo.symlink_to("/bin/echo")
