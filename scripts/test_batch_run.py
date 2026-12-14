@@ -160,6 +160,23 @@ def authorize(name, task, rev, task_rev, stage):
         self.finish(self.start(), 1, "unauthorized")
         self.assertFalse((self.repo / "ran").exists())
 
+    def test_queue_timeout_and_cancellation(self):
+        holder = self.hold(self.repo)
+        self.finish(self.start(options=["--timeout", ".4"]), 124, "timeout", timeout=3)
+        self.assertEqual(self.queue("SELECT pid FROM waiting"), [])
+        self.assertFalse((self.repo / "ran").exists())
+        holder.terminate()
+        self.finish(holder, 1, "cancelled", timeout=3)
+        self.finish(self.start())
+
+    def test_cargo_jobs_overrides(self):
+        cargo = self.root / "cargo"
+        cargo.symlink_to("/bin/echo")
+        for flags in (["-j-1"], ["-jdefault"], ["--config", "build.jobs=9"],
+                      ["--config=build.jobs = 4"], ["-vj8"]):
+            with self.subTest(flags=flags):
+                self.finish(self.start([cargo, "build", *flags]), 1, "jobs_override")
+
     def test_nested_fails_without_waiting(self):
         nested = [sys.executable, "-B", self.cli, "wave", "task", "5", "3", "green", "--", *MARK]
         _, err = self.finish(self.start(nested), 1, "failed", timeout=4)
