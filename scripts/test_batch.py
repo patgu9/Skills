@@ -1,0 +1,219 @@
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+CLI = Path(__file__).resolve().parents[1] / "agent-dispatch/scripts/batch.py"
+
+
+def task(*writes, deps=(), **fields):
+    return dict(writes=list(writes), depends_on=list(deps), task_revision=1, **fields)
+
+
+class BatchTests(unittest.TestCase):
+    def setUp(self):
+        self.assertTrue(CLI.is_file(), "Batch control CLI is unavailable")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.repo = self.root / "repo"
+        self.state = self.root / "state"
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        self.env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                        PANGU_STATE_DIR=str(self.state), PYTHONPATH=str(CLI.parent))
+        self.git("init", "-q", str(self.repo), cwd=self.root)
+        self.git("config", "user.name", "Batch Test")
+        self.git("config", "user.email", "batch@example.com")
+        (self.repo / "keep").write_text("old")
+        self.base = self.commit()
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", *args], cwd=cwd or self.repo, env=self.env,
+                              capture_output=True, text=True, check=True, timeout=10).stdout.strip()
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("commit", "-qm", "test")
+        return self.git("rev-parse", "HEAD")
+
+    def call(self, *args, name="wave", cwd=None, data=None, code=0):
+        result = subprocess.run([sys.executable, "-B", str(CLI), name, *map(str, args)],
+                                cwd=cwd or self.repo, env=self.env, input=json.dumps(data),
+                                capture_output=True, text=True, timeout=15)
+        if code is None:
+            return result.returncode
+        self.assertEqual(result.returncode, code, result.stderr + result.stdout)
+        if not code:
+            return json.loads(result.stdout)
+
+    def init(self, tasks, **kwargs):
+        self.call("init", "-", data=dict(batch_revision=1, tasks=tasks), **kwargs)
+
+    def test_graph_and_literal_scopes(self):
+        (self.repo / "link").symlink_to(self.root)
+        for path in ("", ".", "/src", "../x", "src/../x", "src//x", "src/./x", "a\\b",
+                     "*.py", "a?", "[x]", ":!keep", ".git/config", "link/file"):
+            self.init({"a": task(path)}, code=1)
+        for tasks in ({"a": task(deps=["b"])},
+                      {"a": task(deps=["b"]), "b": task(deps=["a"])},
+                      {"a": task("src/"), "b": task("SRC/x")},
+                      {"a": task("src/x", excluded_scope=["src"])},
+                      {"a": task("src", excluded_scope=["src/x"])}):
+            self.init(tasks, code=1)
+        self.call("init", "-", data=dict(batch_revision=1, tasks={"a": task("src/x")},
+                                         excluded_scope=["src"]), code=1)
+        self.init({"a": task("src/"), "b": task(deps=["a"]),
+                   "c": task("src/x", deps=["b"]), "d": task("src2")})
+        self.call("claim", "c", 1, 1, "p", code=1)
+        self.call("claim", "a", 1, 1, "p")
+        self.call("claim", "d", 1, 1, "p")
+        self.assertEqual(self.state.stat().st_mode & 0o777, 0o700)
+
+    def test_atomic_machine_caps_and_cooldown(self):
+        other = self.root / "clone"
+        self.git("clone", "-q", str(self.repo), str(other))
+        self.init({str(i): task("f" + str(i)) for i in range(24)})
+        self.init({str(i): task() for i in range(6)}, cwd=other)
+        with ThreadPoolExecutor(24) as workers:
+            codes = list(workers.map(lambda i: self.call("claim", i, 1, 1, "p", code=None), range(24)))
+        self.assertEqual(sorted(codes), [0] * 3 + [1] * 21)
+        for i in range(4):
+            self.call("claim", i, 1, 1, "p", cwd=other)
+        self.call("claim", 4, 1, 1, "p", cwd=other, code=1)
+        self.call("release", 0, 1, 1, cwd=other)
+        self.call("cooldown", "p", 3600)
+        self.call("claim", 4, 1, 1, "p", cwd=other, code=1)
+        self.call("claim", 4, 1, 1, "q", cwd=other)
+        self.init({"x": task("x")}, name="next", cwd=other)
+        self.call("claim", "x", 1, 1, "q", name="next", cwd=other, code=1)
+        self.call("release", codes.index(0), 1, 1)
+        self.call("claim", "x", 1, 1, "q", name="next", cwd=other)
+
+    def test_authorize_is_read_only_and_repo_scoped(self):
+        linked = self.root / "linked"
+        other = self.root / "clone"
+        self.git("worktree", "add", "-q", "--detach", str(linked))
+        self.git("clone", "-q", str(self.repo), str(other))
+        probe = """
+from batch import authorize
+import sys
+try:
+    for stage in sys.argv[1:]:
+        authorize('wave', 'a', 1, 1, stage)
+except ValueError:
+    sys.exit(3)
+"""
+        def check(cwd, expected, *stages):
+            result = subprocess.run([sys.executable, "-B", "-c", probe, *stages], cwd=cwd,
+                                    env=self.env, capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, expected, result.stderr)
+
+        check(linked, 3, "red")
+        self.assertFalse(self.state.exists())
+        self.init({"a": task("a")})
+        check(linked, 3, "red")
+        self.call("claim", "a", 1, 1, "p")
+        before = self.call("status")
+        check(linked, 0, "scaffold", "red", "green", "module", "verify", "benchmark")
+        check(linked, 3, "ship")
+        check(other, 3, "verify")
+        self.assertEqual(self.call("resume", cwd=linked), before)
+        self.call("replan", "-", data=dict(batch_revision=2, tasks={"a": task("b")}))
+        check(linked, 3, "red")
+        self.call("claim", "a", 2, 2, "p")
+        check(linked, 3, "red")
+
+    def test_replan_invalidates_descendants_and_preserves_other_results(self):
+        tasks = {"a": task("a"), "b": task(deps=["a"]), "c": task(deps=["b"]), "d": task()}
+        self.init(tasks)
+        for key in "abdc":
+            self.call("claim", key, 1, 1, "p")
+            if key == "a":
+                (self.repo / "a").write_text("new")
+                head = self.commit()
+            if key != "c":
+                self.call("complete", key, 1, 1, head, "review-1")
+        before = self.call("status")
+        tasks["a"] = task("d", deps=["c"])
+        plan = dict(batch_revision=2, tasks=tasks)
+        self.call("replan", "-", data=plan, code=1)
+        self.assertEqual(self.call("status"), before)
+        tasks["a"] = task("d")
+        self.call("replan", "-", data=plan)
+        self.call("replan", "-", data=plan, code=1)
+        status = self.call("resume")
+        self.assertEqual(status["ready"], ["a"])
+        self.assertEqual(set(status["results"]), {"d"})
+        self.assertFalse(status["claims"])
+        for key in "abc":
+            self.assertEqual(status["tasks"][key]["task_revision"], 2)
+        self.call("complete", "c", 1, 1, head, "stale", code=1)
+        self.call("claim", "a", 2, 1, "p", code=1)
+        self.call("claim", "a", 2, 2, "p")
+
+    def test_completion_uses_pinned_diff_including_deleted_paths(self):
+        self.init({"a": task("new")})
+        self.call("claim", "a", 1, 1, "p")
+        (self.repo / "keep").rename(self.repo / "new")
+        head = self.commit()
+        self.call("complete", "a", 1, 1, head, "review", code=1)
+        (self.repo / "keep").write_text("old")
+        head = self.commit()
+        for args in ((1, 1, self.base, "review"), (1, 1, head, " "), (2, 1, head, "review"),
+                     (1, 2, head, "review")):
+            self.call("complete", "a", *args, code=1)
+        self.call("complete", "a", 1, 1, head, "review")
+        receipt = self.call("status")["results"]["a"]
+        self.assertEqual((receipt["base"], receipt["head"], receipt["verifier"]),
+                         (self.base, head, "review"))
+        self.assertEqual(receipt["paths"], ["new"])
+
+    def test_ship_requires_current_integration_and_carries_decisions(self):
+        tasks = {"a": task("doc/")}
+        self.call("init", "-", data=dict(batch_revision=1, tasks=tasks, open_decisions=["units"]))
+        self.call("integrate", 1, self.base, "review", code=1)
+        self.call("claim", "a", 1, 1, "p")
+        contract = self.repo / "doc/demo/product-design.md"
+        contract.parent.mkdir(parents=True)
+        contract.write_text("- Assumed default (TBD): seconds, matches UI\n")
+        head = self.commit()
+        self.call("complete", "a", 1, 1, head, "review")
+        self.call("ship", 1, code=1)
+        self.call("integrate", 1, self.base, "review", code=1)
+        self.call("integrate", 1, head, " ", code=1)
+        self.call("integrate", 1, head, "review-2")
+        result = self.call("ship", 1)
+        self.assertTrue(result["draft"])
+        self.assertIn("units", result["open_decisions"])
+        self.assertIn("Assumed default (TBD): seconds", str(result["open_decisions"]))
+        plan = dict(batch_revision=2, tasks=tasks)
+        self.call("replan", "-", data=plan, code=1)
+        self.call("ship", 1)
+        plan["resolved_decisions"] = ["units"]
+        self.call("replan", "-", data=plan)
+        self.call("ship", 2, code=1)
+        self.call("integrate", 2, head, "review-3")
+        self.assertTrue(self.call("ship", 2)["draft"])
+        contract.write_text("- Status: Agreed\n")
+        new_head = self.commit()
+        self.call("ship", 2, code=1)
+        self.call("integrate", 2, new_head, "review-4")
+        self.assertFalse(self.call("ship", 2)["draft"])
+
+    def test_release_revokes_old_receipts_and_unlocks_competing_batch(self):
+        self.init({"a": task("src")})
+        self.init({"b": task("src/x")}, name="next")
+        self.call("claim", "a", 1, 1, "p")
+        self.call("claim", "b", 1, 1, "p", name="next", code=1)
+        self.call("release", "a", 1, 1)
+        self.call("claim", "b", 1, 1, "p", name="next")
+        self.call("release", "b", 1, 1, name="next")
+        self.call("claim", "a", 1, 2, "p")
+        self.call("release", "a", 1, 1, code=1)
+        self.call("complete", "a", 1, 1, self.base, "old", code=1)
+        self.assertIn("a", self.call("resume")["claims"])
