@@ -55,7 +55,11 @@ def authorize(args, expected):
 
 def limited(command):
     tool = Path(command[0]).name
-    for arg in command[1:]:
+    for index, arg in enumerate(command[1:], 1):
+        if tool == "cargo" and arg.partition("=")[0] == "--test-threads":
+            values = command[index + 1:index + 2] if "=" not in arg else [arg.split("=", 1)[1]]
+            if values not in (["1"], ["2"]):
+                raise Refused("jobs_override")
         if (re.match(r"(-j|--jobs|-jobs|--parallel|--num-workers)(=|[+-]?\d|default|$)", arg)
                 or tool in ("cargo", "make", "gmake") and re.match(r"-[a-zA-Z]+j", arg)
                 or tool == "cargo" and re.match(r"(--config=)?\s*build\.jobs\s*=", arg)
