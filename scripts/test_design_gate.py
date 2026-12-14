@@ -77,7 +77,7 @@ class DesignGateTests(unittest.TestCase):
     def test_committed_design(self):
         self.check_gate(True, "--mode", "interactive")
         self.git("commit", "--allow-empty", "-qm", "Unrelated work")
-        self.record["product_design"]["status"] = "REUSE"
+        self.record["product_design"].update(status="REUSE", contract_change=False)
         self.check_gate(True)
         self.check_gate(True, "--mode", "unattended")
 
@@ -109,7 +109,9 @@ class DesignGateTests(unittest.TestCase):
         self.check_gate(True, revision=1, raw=example)
 
     def test_reuse_cannot_override_contract_change(self):
-        self.record["product_design"].update(status="REUSE", contract_change=True)
+        self.record["product_design"].update(status="REUSE")
+        self.check_gate(False)
+        self.record["product_design"]["contract_change"] = True
         self.check_gate(False)
 
     def test_malformed_input(self):
@@ -205,7 +207,7 @@ class DesignGateTests(unittest.TestCase):
         product["commit"] = self.commit_contract("- Status: Assumed (unattended)")
         self.check_gate(False)
         self.check_gate(True, "--mode", "unattended")
-        product.update(status="REUSE", legacy_approval="Approval in commit message")
+        product.update(status="REUSE", contract_change=False, legacy_approval="Approval in commit message")
         self.check_gate(False)
         for status in ("- Status: Draft", "- Status: Agreed later", " - Status: Agreed",
                        "- Status: Agreed\n- Status: Draft"):

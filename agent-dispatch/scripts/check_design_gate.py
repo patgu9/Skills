@@ -20,10 +20,11 @@ ARENA_RULES = (
 )
 
 
-def section(record, key):
+def section(record, key, revision):
     value = record.get(key)
     if not isinstance(value, dict):
         raise ValueError(f"provide a JSON object for {key}")
+    check_revision(value, "revision", revision, f"{key}.")
     return value
 
 
@@ -36,10 +37,10 @@ def required(record, key, choices=()):
     return value
 
 
-def check_revision(record, key, revision):
+def check_revision(record, key, revision, prefix=""):
     value = record.get(key)
     if type(value) is not int or value != revision:
-        raise ValueError(f"refresh the design evidence and set {key} to revision {revision}")
+        raise ValueError(f"refresh the design evidence and set {prefix}{key} to revision {revision}")
 
 
 def git(problem, *args):
@@ -88,7 +89,10 @@ def check_contract(product, mode):
 
 
 def check_product(product, mode):
-    if required(product, "status", ("RUN", "REUSE", "EXEMPT")) != "EXEMPT":
+    status = required(product, "status", ("RUN", "REUSE", "EXEMPT"))
+    if status == "REUSE" and product.get("contract_change") is not False:
+        raise ValueError("REUSE requires contract_change: false, otherwise update the contract with RUN")
+    if status != "EXEMPT":
         check_contract(product, mode)
         return
     required(product, "rule", PRODUCT_RULES)
@@ -117,13 +121,13 @@ def check(record, revision, mode):
         raise ValueError("provide a JSON object on stdin")
     check_revision(record, "scope_revision", revision)
     required(record, "scope")
-    check_product(section(record, "product_design"), mode)
-    check_arena(section(record, "arena"), revision)
-    architecture = section(record, "architecture")
+    check_product(section(record, "product_design", revision), mode)
+    check_arena(section(record, "arena", revision), revision)
+    architecture = section(record, "architecture", revision)
     required(architecture, "status", ("SETTLED",))
     for key in ("handoff", "candidates", "signatures", "seam", "files", "defaults", "checks"):
         required(architecture, key)
-    throughput = section(record, "throughput")
+    throughput = section(record, "throughput", revision)
     for key in ("blocking", "independent", "shared", "split"):
         required(throughput, key)
 

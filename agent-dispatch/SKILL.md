@@ -94,7 +94,7 @@ Assign code-coupled work to one owner. Reserve fan-out for slices with independe
 
 Apply this check to **every feature production or test writer**, including prerequisite scaffolding, Red tests, retries, fixes, resumed work and features inside other playbooks. Read-only design, throwaway prototypes and maintenance outside a feature are out of scope. Classify by the work requested, even when the brief omits the playbook or uses another role.
 
-1. **Track scope in the main thread.** Start a new feature at revision 1. On resume, recover the last revision and decisions from the prior record. Increment immediately when a directive or finding changes behavior, defaults, data sources, permissions, external contracts, data models or module boundaries. Stop affected work, cancel obsolete runs and invalidate earlier evidence, even if the owner stays the same. Reject stale results before integration. Repeat [feature Gates 1–3](../pangu/playbooks/feature.md#gate-1-product-contract) for the new revision. A same-scope retry can retain the revision and design. Refresh the checkpoint at phase changes.
+1. **Track scope in the main thread.** Start a new feature at revision 1. On resume, recover the last revision and decisions from the prior record. Increment immediately when a directive or finding changes behavior, defaults, data sources, permissions, external contracts, data models or module boundaries. Stop affected work, cancel obsolete runs and invalidate earlier evidence, even if the owner stays the same. Reject stale results before integration. Repeat [feature Gates 1–3](../pangu/playbooks/feature.md#gate-1-product-contract) for the new revision. A same-scope retry can retain the revision and design. Refresh the checkpoint at phase changes. Each of the four sections must carry the revision at which it was assessed.
 2. **Before dispatch**, compare the latest request and affected contracts with the [product decision](../product-design/SKILL.md#when-to-run-and-status-values), [arena decision](../arena/SKILL.md#when-to-run-and-exemptions), [published handoff](../architect/SKILL.md#present-the-settled-architecture) and [checkpoint](#throughput-checkpoint). Run the [checker](scripts/check_design_gate.py) from the target repo root. Use the current revision from the main thread independently of the record. Pass the session mode, absolute checker path, expected revision, JSON and PASS receipt in the brief after Worker Rules. Never put secrets in the record.
 3. **Before the first edit**, the worker must compare its actual task to the evidence and run the same command in its own checkout. For changed scope, stop before continuing and require a fresh check. Return the revision and receipt with the result. The main thread checks both before integrating.
 4. **Fail closed.** Missing, inconsistent or stale evidence, an unavailable checker or any nonzero exit blocks dispatch, edits and integration. Report `BLOCKED` with the missing prerequisite. Correct the source decision before retrying. The script checks the supplied record and Git state. It cannot infer omitted requirements, prove that chat messages exist or intercept a tool call.
@@ -107,16 +107,16 @@ python3 "$SKILLS/agent-dispatch/scripts/check_design_gate.py" --revision 1 --mod
   "scope_revision": 1,
   "scope": "Index parsed rows by ID inside the importer",
   "product_design": {
-    "status": "EXEMPT", "rule": "Directed engineering feature",
+    "revision": 1, "status": "EXEMPT", "rule": "Directed engineering feature",
     "reason": "Only internal lookup changes. Import results and inputs stay identical.",
     "new_user_behavior": false, "contract_change": false, "product_trigger": false
   },
   "arena": {
-    "status": "EXEMPT", "rule": "Localized single-module change",
+    "revision": 1, "status": "EXEMPT", "rule": "Localized single-module change",
     "hard_trigger": false, "evidence": "Importer-local, no persisted or public format change"
   },
   "architecture": {
-    "status": "SETTLED", "handoff": "Main thread, importer revision 1",
+    "revision": 1, "status": "SETTLED", "handoff": "Main thread, importer revision 1",
     "candidates": "Use a dict over a sorted index for repeated exact lookups",
     "signatures": "index(rows: list[Row]) -> dict[str, Row]",
     "seam": "Pure importer index with in-memory rows",
@@ -124,14 +124,14 @@ python3 "$SKILLS/agent-dispatch/scripts/check_design_gate.py" --revision 1 --mod
     "checks": "Import a duplicate ID twice and confirm the first row still wins"
   },
   "throughput": {
-    "blocking": "Pin duplicate handling", "independent": "n/a, single module",
+    "revision": 1, "blocking": "Pin duplicate handling", "independent": "n/a, single module",
     "shared": "Importer tests", "split": "One owner for tests and code"
   }
 }
 JSON
 ```
 
-For `RUN` or `REUSE`, replace the product object with `status`, `contract` (repo-relative `doc/<slug>/product-design.md`) and `commit` (full SHA). Cite covering IDs in the handoff. For legacy reuse without a status line, include `legacy_approval` with the prior approval reference. Use `--mode unattended` only for an active unattended session. For `arena` use `{"status":"RAN","evidence":"<chosen base and synthesis reference>"}` or the exact exemption with the actual trigger assessment and evidence. For an earlier competition, include `settled_revision` for the revision it covers. Never copy a new revision number onto an obsolete design.
+For `RUN` or `REUSE`, supply `revision`, `status`, `contract` (repo-relative `doc/<slug>/product-design.md`) and `commit` (full SHA). For `REUSE` also require `"contract_change": false` and cite covering IDs in the handoff. For legacy reuse without a status line, include `legacy_approval` with the prior approval reference. Use `--mode unattended` only for an active unattended session. For `arena` use `{"revision":1,"status":"RAN","evidence":"<chosen base and synthesis reference>"}` or the current revision, exact exemption, actual trigger assessment and evidence. For an earlier competition, include `settled_revision` for the revision it covers. Never copy a new revision number onto an obsolete design.
 
 ## Parallel fan-out and aggregation
 
