@@ -217,3 +217,39 @@ except ValueError:
         self.call("release", "a", 1, 1, code=1)
         self.call("complete", "a", 1, 1, self.base, "old", code=1)
         self.assertIn("a", self.call("resume")["claims"])
+
+    def test_subdirectory_cannot_hide_deletions_or_contract_defaults(self):
+        self.git("config", "diff.relative", "true")
+        self.init({"a": task("doc")})
+        self.call("claim", "a", 1, 1, "p")
+        contract = self.repo / "doc/demo/product-design.md"
+        contract.parent.mkdir(parents=True)
+        contract.write_text("- Assumed default (TBD): seconds\n")
+        (self.repo / "keep").unlink()
+        head = self.commit()
+        subdir = self.repo / "empty"
+        subdir.mkdir()
+        self.call("complete", "a", 1, 1, head, "review", cwd=subdir, code=1)
+        (self.repo / "keep").write_text("old")
+        head = self.commit()
+        self.call("complete", "a", 1, 1, head, "review")
+        self.call("integrate", 1, head, "review")
+        self.assertTrue(self.call("ship", 1, cwd=contract.parent)["draft"])
+
+    def test_dependency_and_integration_need_the_completed_head(self):
+        linked = self.root / "linked"
+        self.git("worktree", "add", "-q", "--detach", str(linked))
+        self.init({"a": task("a"), "b": task(deps=["a"])})
+        self.call("claim", "a", 1, 1, "p", cwd=linked)
+        (linked / "a").write_text("worker output")
+        self.git("add", "a", cwd=linked)
+        self.git("commit", "-qm", "worker", cwd=linked)
+        head = self.git("rev-parse", "HEAD", cwd=linked)
+        self.call("complete", "a", 1, 1, head, "review", cwd=linked)
+        self.call("claim", "b", 1, 1, "p", code=1)
+        self.call("claim", "b", 1, 1, "p", cwd=linked)
+        self.call("complete", "b", 1, 1, head, "review", cwd=linked)
+        self.call("integrate", 1, self.base, "review", code=1)
+        self.git("merge", "--ff-only", head)
+        self.call("integrate", 1, head, "review")
+        self.assertFalse(self.call("ship", 1)["draft"])
