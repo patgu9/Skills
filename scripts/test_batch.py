@@ -128,6 +128,30 @@ except ValueError:
         self.call("claim", "a", 2, 2, "p")
         check(linked, 3, "red")
 
+    def test_executor_rejects_checkout_missing_claimed_foundation(self):
+        linked = self.root / "earlier"
+        self.git("worktree", "add", "-q", "--detach", str(linked))
+        (self.repo / "schema").write_text("v1")
+        self.commit()
+        self.init({"a": task("a")})
+        self.call("claim", "a", 1, 1, "pool")
+        probe = "from batch import authorize; authorize('wave','a',1,1,'red')"
+        result = subprocess.run([sys.executable, "-B", "-c", probe], cwd=linked,
+                                env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("ancestry", result.stderr)
+
+    def test_ship_keeps_unconfirmed_contract_status_even_without_inline_marker(self):
+        self.init({"a": task("doc")})
+        self.call("claim", "a", 1, 1, "pool")
+        contract = self.repo / "doc/offline-voice/product-design.md"
+        contract.parent.mkdir(parents=True)
+        contract.write_text("- Status: Assumed (unattended)\n")
+        head = self.commit()
+        self.call("complete", "a", 1, 1, head, "review")
+        self.call("integrate", 1, head, "review")
+        self.assertTrue(self.call("ship", 1)["draft"])
+
     def test_replan_invalidates_descendants_and_preserves_other_results(self):
         tasks = {"a": task("a"), "b": task(deps=["a"]), "c": task(deps=["b"]), "d": task()}
         self.init(tasks)
