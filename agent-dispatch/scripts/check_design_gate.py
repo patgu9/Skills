@@ -60,7 +60,8 @@ def contract_blob(ref, path):
 
 def check_contract(product, mode):
     path = required(product, "contract")
-    if not re.fullmatch(r"doc/[^/\x00\r\n]+/product-design\.md", path):
+    match = re.fullmatch(r"doc/([^/\\\x00\r\n]+)/product-design\.md", path)
+    if not match or match[1] in (".", ".."):
         raise ValueError("use doc/<slug>/product-design.md for contract")
     sha = required(product, "commit")
     problem = "provide the full SHA of a product design commit in HEAD's history"
@@ -113,7 +114,7 @@ def check_arena(arena, revision):
     if trigger and rule not in ARENA_OVERRIDES:
         raise ValueError("run arena or document an earlier settled arena or explicit user opt-out")
     if rule == "Earlier settled arena":
-        check_revision(arena, "settled_revision", revision)
+        check_revision(arena, "settled_revision", revision, "arena.")
 
 
 def check(record, revision, mode):
