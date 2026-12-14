@@ -241,6 +241,19 @@ class DesignGateTests(unittest.TestCase):
                                              contract="README.md")
         self.check_gate(False)
 
+    def test_contract_requires_a_real_slug(self):
+        for name in ("product-design.md", "doc/product-design.md"):
+            (self.root / name).write_text("- Status: Agreed\n", encoding="utf-8")
+            self.git("add", name)
+        self.git("commit", "-qm", "Add unrelated approved documents")
+        product = self.record["product_design"]
+        product["commit"] = self.git("rev-parse", "HEAD")
+        self.check_gate(True)
+        for slug in (".", ".."):
+            with self.subTest(slug=slug):
+                product["contract"] = f"doc/{slug}/product-design.md"
+                self.check_gate(False)
+
     def test_dirty_or_replaced_contract(self):
         original = self.contract.read_text()
         self.contract.write_text(original + "More settings\n")
