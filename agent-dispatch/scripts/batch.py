@@ -223,6 +223,13 @@ def execute(db, args, data):
         state = load(db, repo, name)
     if action == "replan":
         state = plan(data, state)
+    elif action == "check":
+        current(state, args.task, args.rev, args.task_rev)
+        checked_head(args.head)
+        base = state["claims"][args.task]["base"]
+        git("merge-base", "--is-ancestor", base, args.head)
+        return dict(task=args.task, batch_revision=args.rev, task_revision=args.task_rev,
+                    base=base, head=args.head, writes=state["tasks"][args.task]["writes"])
     elif action == "cooldown":
         require(args.pool.strip() and args.seconds > 0, "provide pool and positive seconds")
         db.execute("INSERT INTO cooldowns VALUES (?,?) ON CONFLICT(pool) DO UPDATE "
@@ -268,6 +275,7 @@ def main():
     for action, fields in {
         "init": "plan", "replan": "plan", "status": "", "resume": "",
         "claim": "task rev task_rev pool", "release": "task rev task_rev",
+        "check": "task rev task_rev head",
         "cooldown": "pool seconds", "complete": "task rev task_rev head verifier",
         "integrate": "rev head verifier", "ship": "rev",
     }.items():

@@ -177,11 +177,15 @@ def run(args, command, receipt):
     receipt["head"] = head()
     command = limited(command)
     authorize(args, receipt["head"])
+    queued = time.monotonic()
     with slot(PRIORITY[args.stage], deadline):
+        receipt["wait_seconds"] = time.monotonic() - queued
         authorize(args, receipt["head"])
+        started = time.monotonic()
         try:
             return execute(command, deadline)
         finally:
+            receipt["run_seconds"] = time.monotonic() - started
             authorize(args, receipt["head"])
 
 
