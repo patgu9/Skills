@@ -4,15 +4,15 @@ Build a new capability through five gates. The main thread owns design, diff rev
 
 ## Gate 1. Product contract
 
-Explicitly record `product-design: RUN` or `product-design: EXEMPT (<exact matched skip rule>)` against [product-design](../../product-design/SKILL.md#when-to-run-and-status-values) before advancing to Gate 2. When `RUN`, complete it first; when `EXEMPT`, settle any reversible external surface, `Assumed default (TBD):` entries, and Pre-ship outcome checks in `architect`.
+Explicitly record `product-design: RUN` or `product-design: EXEMPT (<exact matched skip rule>)` against [product-design](../../product-design/SKILL.md#when-to-run-and-status-values) before advancing to Gate 2 (and re-evaluate if mid-flight scope changes introduce new triggers or touch an `Agreed` contract). When `RUN`, complete it first; when `EXEMPT`, settle any reversible external surface, `Assumed default (TBD):` entries, and Pre-ship outcome checks in `architect`.
 
 ## Gate 2. Architecture
 
-Complete [architect](../../architect/SKILL.md) and present its full settled handoff (`arena: RAN / EXEMPT`, candidate comparison, concrete types/wire/packaging contracts, test seam, file scope, `Assumed default (TBD):`, and Pre-ship checks) **before** dispatching the first implementation worker, even for small features. Evaluate [arena](../../arena/SKILL.md#when-to-run-and-exemptions) before picking a winning shape.
+Complete [architect](../../architect/SKILL.md) and present its full labeled [settled architecture handoff](../../architect/SKILL.md#present-the-settled-architecture) (`product-design` and `arena` gates, candidate comparison, concrete types/wire/packaging contracts, test seam, explicit file scope, `Assumed default (TBD):`, and Pre-ship checks) in the main thread **before** dispatching the first — or any scope-changed replacement — implementation worker, even for small features (never hiding those specifics only inside the worker prompt). Evaluate [arena](../../arena/SKILL.md#when-to-run-and-exemptions) before picking a winning shape.
 
 ## Gate 3. Throughput checkpoint and prerequisites
 
-1. Record the 4-item Throughput Checkpoint from [agent-dispatch](../../agent-dispatch/SKILL.md) before dispatching workers and update it at phase boundaries.
+1. Explicitly record all 4 labeled items of the [Throughput checkpoint](../../agent-dispatch/SKILL.md#throughput-checkpoint) in the main thread before dispatching workers, and rewrite them at phase or scope-change boundaries.
 2. Assign code-coupled edits to one `implementation` owner. Reserve parallel fan-out for disjoint files or independent workstreams.
 3. Sequence any zero-logic shared types, compile-only starter stubs, or test helpers per [architect](../../architect/SKILL.md#sequence-foundations-and-hand-off) and [tdd](../../tdd/SKILL.md#proof-by-change-type) (separate prerequisite worker for parallel fan-out; first commit inside a single-owner slice).
 

@@ -15,7 +15,7 @@ Run `arena` whenever **any** of these hard triggers applies (evaluate **before**
 1. **Explicit request.** The user invokes `/arena` or asks for competing designs or implementations.
 2. **Hard-to-reverse contract or schema boundary.** The change introduces or materially alters a persistent storage schema or migration, public/external wire protocol, cross-process/cross-language IPC or FFI boundary, or public library/CLI/API contract with downstream consumers.
 3. **High-stakes concurrency or state-machine architecture.** The change introduces or redesigns a concurrent state machine, distributed/async coordination lifecycle (locking, retries, queuing, actor isolation), or a security, permission, or isolation boundary.
-4. **Documented architecture divergence or multi-PR top-level foundation.** The change materially diverges from an architecture already documented in repo `README`s or ADRs, or settles the top-level cross-module architecture in [multi-phase-plan](../pangu/playbooks/multi-phase-plan.md) before decomposing work into PRs when 2+ viable structural decompositions exist.
+4. **Documented architecture divergence or multi-PR top-level foundation.** The change materially diverges from an architecture or constraint already documented in repo `README`s, ADRs, `AGENTS.md`/`CLAUDE.md`, or enforced architecture guards, or settles the top-level cross-module architecture in [multi-phase-plan](../pangu/playbooks/multi-phase-plan.md) before decomposing work into PRs when 2+ viable structural decompositions exist.
 5. **Cross-module architectural fork.** A change spanning multiple modules has 2+ genuinely viable, incompatible data-model or ownership shapes where switching later would require rewriting multiple modules.
 
 Default run mode by caller:
@@ -23,13 +23,15 @@ Default run mode by caller:
 - **`architect` or `multi-phase-plan` (pre-coding).** Default to a **Read-only design run** (`role: "design"`, `isolation: "shared"`), returning the winning architecture contract and synthesis note before writing code or freezing `doc/<slug>/plan.md`.
 - **Implementation comparison.** Use an **Implementation run** (`role: "implementation"`, `isolation: "worktree"`) when shared contracts are framed and competing working implementations merit side-by-side comparison.
 
-**Valid exemptions** (skip `arena` and explicitly record `arena: EXEMPT (<exact matched skip rule>)` in the `architect` handoff or `doc/<slug>/plan.md`):
+**Valid exemptions** (explicitly record `arena: EXEMPT (<exact matched skip rule>)` using the bold label below in the `architect` handoff or `doc/<slug>/plan.md`). Structural exemptions (1–3) apply **only when no hard trigger (1–5) holds**; only **Earlier settled arena** or **Explicit user opt-out** overrides a hard trigger:
 
-- Localized single-module change with an existing clear seam and no new persistent, wire, IPC, FFI, or public contract.
-- Purely additive extension following an already-settled repo pattern or schema with no new architectural boundary or incompatible shape.
-- Behavior-preserving refactor keeping existing module boundaries, concurrency models, and external contracts intact.
-- Already settled by an earlier `arena` run in the same task or top-level `multi-phase-plan` (do not re-run per PR unless reopening the settled architecture or introducing a new hard-trigger boundary).
-- Explicit user opt-out of `arena`.
+- **Localized single-module change.** Single-module edit with an existing clear seam and no new persistent, wire, IPC, FFI, or public contract.
+- **Purely additive extension.** Additive field or option following an already-settled repo pattern or schema, with no new external network or credential boundary, no relaxation of an enforced architecture guard, and no incompatible data-model fork (such as static allowlist vs. dynamic cloud catalog).
+- **Behavior-preserving refactor.** Keeps existing module boundaries, concurrency models, and external contracts intact.
+- **Earlier settled arena.** Already settled by an earlier `arena` run in the same task or top-level `multi-phase-plan` (do not re-run per PR unless reopening the settled architecture or introducing a new hard-trigger boundary).
+- **Explicit user opt-out.** User explicitly opts out of `arena`.
+
+If mid-flight scope changes invalidate the settled data model or replace a running worker under a new design, re-evaluate `arena` before dispatching the replacement worker.
 
 Follow [agent-dispatch](../agent-dispatch/SKILL.md) for capability discovery, cross-vendor routing, and `Worker Rules`. Track six phases: Frame, Compete, Judge, Pick, Graft, Verify.
 

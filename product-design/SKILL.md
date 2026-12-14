@@ -18,12 +18,12 @@ Keep this gate narrow so engineering work does not stall on abstract documentati
 
 When condition 2 or 3 triggers in `interactive` mode on a direct build request, run at least one concise alignment round (1–3 focused decisions with recommended defaults covering v1 boundaries and permission/privacy/UX policy) before entering `architect`, unless the user explicitly opts out or runs [autopilot](../pangu/playbooks/autopilot.md).
 
-**Skip `product-design` and go straight to [architect](../architect/SKILL.md)** for:
+**Skip `product-design` and go straight to [architect](../architect/SKILL.md)** only when **none** of conditions 1–3 hold and one of these exact skip rules applies (cite the bold label in `product-design: EXEMPT (<exact matched skip rule>)`):
 
-- Directed engineering features whose goal is clear—even when they add reversible user-facing surfaces such as additive CLI flags, env vars, config knobs, JSON telemetry fields, or OS/hardware integrations (settle those surfaces, `Assumed default (TBD):` edge defaults, and Pre-ship outcome checks concisely in `architect`).
-- Small non-interactive features, bug fixes, pure refactors, performance work, copy tweaks, or work already covered by an accepted contract below.
+- **Directed engineering feature.** Clear engineering goal with no open v1 direction and no condition 3 policy/privacy/multi-step-UX trigger—even when adding reversible user-facing surfaces such as additive CLI flags, env vars, config knobs, JSON telemetry fields, or isolated OS/hardware integrations (settle those surfaces, `Assumed default (TBD):` edge defaults, and Pre-ship outcome checks concisely in `architect`).
+- **Small, non-interactive, or already-covered change.** Small non-interactive features, bug fixes, pure refactors, performance work, copy tweaks, or work already covered by an accepted contract below.
 
-These exemptions never apply if a change contradicts or alters an `Agreed` contract in `doc/<slug>/product-design.md`. Follow [Update an existing contract](#update-an-existing-contract). Never declare `product-design: EXEMPT` when changing that contract or editing `product-design.md`.
+These exemptions never apply if a change contradicts, alters, or extends a screen or workflow governed by an `Agreed` contract in `doc/<slug>/product-design.md` (or crosses its stated `Non-goals`). Follow [Update an existing contract](#update-an-existing-contract). Never declare `product-design: EXEMPT` when changing that contract or editing `product-design.md`. If `product-design` was `EXEMPT` at task start and a mid-flight user directive introduces any condition 1–3 trigger (such as new cloud API data egress, credential use, or multi-state offline/error recovery flows), re-evaluate this gate before dispatching a replacement worker.
 
 | Status | Meaning and downstream rule |
 | --- | --- |

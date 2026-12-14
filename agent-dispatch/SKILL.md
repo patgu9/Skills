@@ -52,7 +52,7 @@ Route worker work by task type:
 - Cap async waves at 4 to 6 concurrent workers (2 or 3 workers are valid when fewer independent lanes exist). For compile-heavy worktrees (such as Rust, Swift, C++, or full app builds), cap concurrent builders at **2 to 3**. Split large greenfield surfaces along settled contract boundaries (for example, protocol/core logic versus UI/packaging) instead of assigning a monolithic multi-subsystem build to one worker.
 - While any `implementation`, `test`, or `verify` worktree worker is running, never run full builds, packaging (`build.sh`), or full test or lint suites (`cargo test`, `swift test`, `lint.sh`) in the main thread. Remove temporary main-thread `/tmp` probe directories before handback unless saved as requested visual evidence.
 - Wait reactively for completion notifications. Never poll `task_status`. Cancel unneeded runs with `task_cancel`.
-- Start a fresh `delegate_task` for every new review, re-check, fix round, retry, or next queue item. Never use `t3_thread_send` for delegate reviews. Forward the original brief, later directives, prior findings, prior branch, and any exact environment variables, flags, or toolchain invocations a prior verifier used to reproduce a failing check (redacting any secrets, tokens, or credentials from prior receipts first).
+- Start a fresh `delegate_task` for every new review, re-check, fix round, retry, or next queue item. Never use `t3_thread_send` for delegate reviews. Forward the original brief, later directives, prior findings, prior branch, and any exact environment variables, flags, or toolchain invocations a prior verifier used to reproduce a failing check (redacting any secrets, tokens, or credentials from prior receipts first). When cancelling and replacing an implementation worker because **scope or architecture changed** (rather than a same-scope retry or fix round), complete [architect's mid-flight re-gate](../architect/SKILL.md#stay-involved-during-implementation) and rewrite the [Throughput checkpoint](#throughput-checkpoint) before dispatching the replacement.
 
 ## Worker rules and kickoff contract
 
@@ -81,7 +81,7 @@ Include in every kickoff:
 
 ## Throughput checkpoint
 
-Record these four items before multi-step or parallel dispatch, and rewrite them at phase boundaries (write `n/a` with reason when inapplicable):
+Explicitly record all four labeled items in the main thread before multi-step or implementation dispatch, and rewrite all four at every phase or scope-change boundary (write `n/a` with reason when inapplicable; never omit items or collapse them into casual prose):
 
 - **Blocking first steps.** Prerequisites that must finish before workers start.
 - **Independent workstreams.** Parallel tasks with disjoint file scopes.
