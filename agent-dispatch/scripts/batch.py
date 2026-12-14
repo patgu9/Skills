@@ -185,7 +185,7 @@ def receipt(base, head, verifier, writes):
     require(verifier.strip() and verifier.strip().lower() not in ("tbd", "missing"), "provide verifier receipt")
     checked_head(head)
     git("merge-base", "--is-ancestor", base, head)
-    paths = git("diff", "--no-ext-diff", "--no-renames", "--name-only", "-z",
+    paths = git("diff", "--no-relative", "--no-ext-diff", "--no-renames", "--name-only", "-z",
                 base, head, "--").split("\0")[:-1]
     for path in paths:
         require(any(covers(scope, path) for scope in writes), f"outside write scope: {path}")
@@ -200,7 +200,7 @@ def ship(state):
     for path in evidence["paths"]:
         if re.fullmatch(r"doc/[^/]+/product-design\.md", path):
             head = evidence["head"]
-            if git("ls-tree", "-z", head, "--", path):
+            if git("ls-tree", "--full-tree", "-z", head, "--", path):
                 for line in git("cat-file", "blob", f"{head}:{path}").splitlines():
                     if "Assumed default (TBD)" in line:
                         pending.add(f"{path}: {line.strip()}")
