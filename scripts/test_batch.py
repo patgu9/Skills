@@ -23,7 +23,7 @@ class BatchTests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.repo = self.root / "repo"
         self.state = self.root / "state"
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "PANGU_"))}
         self.env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
                         PANGU_STATE_DIR=str(self.state), PYTHONPATH=str(CLI.parent))
         self.git("init", "-q", str(self.repo), cwd=self.root)
@@ -140,6 +140,31 @@ except ValueError:
                                 env=self.env, capture_output=True, text=True, timeout=10)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("ancestry", result.stderr)
+
+    def test_live_executor_and_pre_edit_check_honor_release(self):
+        self.init({"wire": task("wire")})
+        self.call("claim", "wire", 1, 1, "pool")
+        args = ["wave", "wire", "1", "1"]
+        cmd = [sys.executable, "-B", CLI.with_name("batch_run.py"), *args, "green",
+               "--", sys.executable, "-c", "print('done')"]
+        def run():
+            return subprocess.run(cmd, cwd=self.repo, env=self.env, capture_output=True,
+                                  text=True, timeout=10)
+
+        result = run()
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        receipt = json.loads(result.stdout)
+        self.assertEqual(receipt["head"], self.base)
+        self.assertGreaterEqual(receipt["wait_seconds"], 0)
+        self.assertGreater(receipt["run_seconds"], 0)
+        self.assertEqual(self.call("check", "wire", 1, 1, self.base)["head"], self.base)
+        self.call("check", "wire", 1, 1, "0" * 40, code=1)
+        self.call("release", "wire", 1, 1)
+        self.call("check", "wire", 1, 1, self.base, code=1)
+        denied = run()
+        self.assertNotEqual(denied.returncode, 0)
+        self.assertEqual(json.loads(denied.stdout)["status"], "unauthorized")
+        self.assertNotIn("done", denied.stderr)
 
     def test_ship_keeps_unconfirmed_contract_status_even_without_inline_marker(self):
         self.init({"a": task("doc")})
