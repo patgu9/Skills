@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Run `verify` after every coding workflow (`feature`, `bug-fix`, `refactoring`, `perf-forensics`, and review fixes), with or without a PR. The implementation author never signs off alone. Compilation, type checks, lint, mocked tests, and green CI never replace real-execution proof.
 
-Follow these six steps in order.
+Follow these six steps in order. For **every feature**, including each phase and final delivery, prepare the [feature verification manifest](#feature-verification-manifest) before assigning checks. Run its checker in Step 6.
 
 ## Step 1. Audit scope, clean code, and map impact
 
@@ -41,6 +41,52 @@ Verify actual written state, output, or diffs directly on the integrated `HEAD` 
 For batches, have the non-author verifier audit revisions, actual write scope, decision evidence and executor receipts against [Batch coordination](../agent-dispatch/SKILL.md#batch-coordination). Report proven bypasses as `ISSUES` and missing proof as `BLOCKED`.
 
 Compute the whitespace-sensitive diff identity with `git diff <merge-base>..<head> | git patch-id --verbatim` and bind receipts to `<head>`, `<merge-base>`, and changed symbols and hunk context.
+
+### Feature verification manifest
+
+Verify owns this check. The main thread pins `requirements` before assigning verification lanes. Have a non-author independently read the **full** contract at `HEAD`, settled architecture, plan and scope decisions. Compare them with the manifest before assignment. Record the audit with the brief. Resolve omissions first. Keep this original record separate from returned `receipts`. Never derive requirements from successful runs.
+
+- Pin both records to the actual merge base with the integration target, full head SHA, verbatim patch ID and `scope`. List all implementation authors and assigned non-author verifiers by stable worker ID. Pin each conditional exemption to its exact matched reason. All other gates must run.
+- Map each criterion ID to **all** required channels. Include the pass predicate and observable result in the brief. The checker reads `doc/<slug>/product-design.md` at the pinned head. It requires every Markdown table `SC<n>` in the ID column (first column by default) except explicit `Post-launch` rows under `Check window`. Include legacy rows. Add applicable acceptance cases, examples and telemetry hooks under their own IDs. Leave the post-launch metric out. If product design was exempt, replace `contract` with `product_exemption` citing the approved decision. When no pre-ship IDs exist, supply `architecture` with the handoff reference and map its outcome checks.
+- For `scope: phase`, include the same `phase` name in both records. In requirements add `"source":"plan.md#sequence","phases":{"SC1":"P1","SC2":"P2"}` with the settled source and a phase for every ID. Require all current checks. A phase verdict covers only that phase. For `delivery`, remove phase fields and verify the whole contract together. Only an authorized change to the contract or settled plan can narrow scope. Record its source, refresh the revision, repeat the independent comparison and obtain current receipts. A blocked lane cannot change scope.
+- Audit each `ref` against the original command or review, identity, channel and observed result. Replay cannot prove Live. A build cannot prove meeting audio. Prove every automatable proxy before recording a subjective boundary in `notes`. The script checks structure and Git identity. Reviewers check manifest completeness beyond table IDs, identity and independence of people or agents, exemption validity and what the evidence proves.
+
+Run [the checker](scripts/check_verification_gate.py) from the project root with Python 3.9+ and Git. Pass the actual target with `--target`. Supply one JSON object on stdin. This runnable fixture assumes a nonempty diff against `HEAD^` and a committed voice contract with one pre-ship ID. Set `V` to the absolute checker path. The fixture uses sample references and shared pins for illustration only. For real runs preserve each record's original pins.
+
+```sh
+target=HEAD^
+head=$(git rev-parse HEAD)
+base=$(git merge-base "$target" "$head")
+patch=$(git diff "$base..$head" | git patch-id --verbatim | cut -d' ' -f1)
+python3 -B "$V" --target "$target" <<JSON
+{
+  "requirements": {
+    "base":"$base", "head":"$head", "patch_id":"$patch", "scope":"delivery",
+    "contract":"doc/voice/product-design.md", "criteria":{"SC1":["Replay","Live"]},
+    "authors":["writer"], "verifiers":["tester"],
+    "exemptions":{"interrogate":"Uncontested low-risk single layer",
+      "verify-formal":"No covered or newly risky invariant",
+      "benchmark-checklist":"No performance objective"}
+  },
+  "receipts": {
+    "base":"$base", "head":"$head", "patch_id":"$patch", "scope":"delivery",
+    "evidence":{"SC1":{"Replay":{"status":"PASS","ref":"fixture#2"},
+                       "Live":{"status":"PASS","ref":"live#4"}}},
+    "verifiers":{"tester":{"status":"PASS","ref":"review#7"}},
+    "gates":{
+      "code-hygiene":{"action":"RAN","status":"PASS","ref":"cleanup#1"},
+      "blast-radius":{"action":"RAN","status":"PASS","ref":"downstream#2"},
+      "interrogate":{"action":"EXEMPT","reason":"Uncontested low-risk single layer"},
+      "verify-formal":{"action":"EXEMPT","reason":"No covered or newly risky invariant"},
+      "benchmark-checklist":{"action":"EXEMPT","reason":"No performance objective"}
+    },
+    "notes":[]
+  }
+}
+JSON
+```
+
+Normalize each ran gate to `PASS`, `FAIL` or `BLOCKED` under the [Step 6 table](#step-6-record-the-verdict-and-hand-off). Keep the raw result in the referenced receipt. Use those statuses for channel proof and Step 4 statuses for verifier verdicts. On exit 1, read JSON `failures` and `gaps`. Any `FAIL` or `ISSUES` takes precedence over missing proof (`BLOCKED`). Notes never waive a check.
 
 ### Re-verification depth
 
@@ -99,6 +145,8 @@ Apply one base-attribution rule across every lane and specialist: block only on 
 | `benchmark-checklist` (when perf-scoped) | `slower`, missed speedup target, or `no measurable difference` when speedup required | `inconclusive`, or triggered and skipped | Target met (`faster` meeting target, or `no measurable difference` when preserving latency), or valid `EXEMPT` |
 
 Precedence: any `FAIL` yields overall `FAIL` (report any `BLOCKED` slices too, and fix proven defects first). Otherwise any `BLOCKED` yields overall `BLOCKED`. Otherwise return `PASS`, or `PASS+NOTES` when non-blocking follow-ups, explicit unautomatable subjective boundaries, or pre-existing unreached base bugs remain. Account for **every** non-author verifier observation (never silently drop non-blocking reviewer notes: either fix them, state why each was declined, or list it as a follow-up); whenever any unaddressed non-blocking follow-up remains in the report, return `PASS+NOTES` instead of bare `PASS`. **Never use `PASS+NOTES`** to waive an avoidable lint suppression or `code-hygiene` defect introduced by this diff, or to defer an automatable core-goal check to the human.
+
+For features, run the [feature verification manifest](#feature-verification-manifest) checker now. Include all unresolved non-blocking notes. Require exit 0 and retain its stdout JSON with the audited inputs. Give [Ship](../ship/SKILL.md) the `delivery` result with `verdict` (`PASS` or `PASS+NOTES`), `base`, `head`, `patch_id` and `scope`. Never substitute a phase result for final delivery.
 
 Handle the final verdict:
 
