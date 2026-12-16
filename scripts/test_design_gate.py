@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -62,17 +63,139 @@ class DesignGateTests(unittest.TestCase):
         self.git("commit", "-qm", "Record design")
         return self.git("rev-parse", "HEAD")
 
-    def check_gate(self, valid, *args, revision=2, raw=None):
+    def invoke(self, valid, *args, raw=None):
         result = subprocess.run(
-            [sys.executable, str(CLI), "--revision", str(revision), *args],
+            [sys.executable, str(CLI), *args],
             input=json.dumps(self.record) if raw is None else raw, text=True,
             cwd=self.root, env=self.env, capture_output=True, timeout=10,
         )
         self.assertEqual(result.returncode, 0 if valid else 1, result.stderr + result.stdout)
-        if valid:
-            self.assertEqual(result.stdout.strip(), "PASS")
-        else:
+        if not valid:
             self.assertRegex(result.stdout, r"^BLOCKED\b[: ]+\S")
+        return result.stdout.strip()
+
+    def check_gate(self, valid, *args, revision=2, raw=None):
+        output = self.invoke(valid, "--revision", str(revision), *args, raw=raw)
+        if valid:
+            self.assertEqual(output, "PASS")
+
+    def test_examples(self):
+        for status in ("RUN", "REUSE", "EXEMPT"):
+            with self.subTest(status=status):
+                record = json.loads(self.invoke(True, "--example", status, raw=""))
+                product = record["product_design"]
+                self.assertEqual(product["status"], status)
+                if status != "EXEMPT":
+                    product.update(contract=CONTRACT, commit=self.git("rev-parse", "HEAD"))
+                self.check_gate(True, revision=1, raw=json.dumps(record))
+        self.invoke(False, "--example", "INVALID")
+        self.invoke(False, "--example", "RUN", "--stage", "dispatch")
+
+    def test_earlier_arena_must_cover_current_revision(self):
+        arena = self.record["arena"] = dict(arena_exemption(EARLIER, True), covers_revision=2)
+        self.check_gate(True)
+        arena["settled_revision"] = 2
+        self.check_gate(True)
+        for key in ("covers_revision", "settled_revision"):
+            for stale in (1, 2.0, "2", None):
+                with self.subTest(key=key, stale=stale):
+                    arena[key] = stale
+                    self.check_gate(False)
+                    arena[key] = 2
+
+    def receipt_args(self, stage, start=None):
+        args = ["--stage", stage, "--revision", "2", "--task", "voice", "--attempt", "a1",
+                "--start-sha", start or self.record["product_design"]["commit"]]
+        if stage != "dispatch":
+            args.extend(["--dispatch-receipt", "dispatch.json"])
+        if stage == "integration":
+            args.extend(["--pre-edit-receipt", "pre-edit.json"])
+        return args
+
+    def issue(self, role):
+        output = self.invoke(True, *self.receipt_args(role))
+        self.assertEqual(len(output.splitlines()), 1)
+        (self.root / f"{role}.json").write_text(output)
+        return json.loads(output)
+
+    def test_receipts_bind_design_and_actual_worker_history(self):
+        self.record["architecture"]["published"] = True
+        start = self.git("rev-parse", "HEAD")
+        canonical = json.dumps(self.record, sort_keys=True, separators=(",", ":")).encode()
+        expected = dict(status="PASS", task="voice", attempt="a1", revision=2,
+                        mode="interactive", start_sha=start,
+                        design_sha256=hashlib.sha256(canonical).hexdigest())
+        self.assertEqual(self.issue("dispatch"), dict(expected, role="dispatch"))
+        self.record = dict(reversed(list(self.record.items())))
+        self.assertEqual(self.issue("pre-edit"), dict(expected, role="pre-edit"))
+        self.git("commit", "--allow-empty", "-qm", "Worker implementation")
+        head = self.git("rev-parse", "HEAD")
+        result = self.invoke(True, *self.receipt_args("integration"))
+        self.assertEqual(json.loads(result), dict(expected, role="integration", worker_head=head))
+        self.invoke(False, *self.receipt_args("dispatch"))
+        self.invoke(False, *self.receipt_args("pre-edit"))
+        self.invoke(False, *self.receipt_args("integration", head))
+        self.contract.write_text("- Status: Draft\n")
+        self.invoke(False, *self.receipt_args("integration"))
+
+    def test_publication_and_identity_required_for_receipts(self):
+        args = self.receipt_args("dispatch")
+        self.invoke(False, *args)
+        for value in (False, "true", 1):
+            self.record["architecture"]["published"] = value
+            self.invoke(False, *args)
+        self.record["architecture"]["published"] = True
+        self.invoke(True, *args)
+        for index in range(0, len(args), 2):
+            with self.subTest(omitted=args[index]):
+                self.invoke(False, *args[:index], *args[index+2:])
+        self.invoke(False, *args[:-1], "HEAD")
+        self.invoke(False, *args[:-1], args[-1][:12])
+
+    def test_missing_malformed_or_mismatched_receipts(self):
+        self.record["architecture"]["published"] = True
+        pre = self.receipt_args("pre-edit")
+        integrate = self.receipt_args("integration")
+        self.invoke(False, *pre)
+        dispatch = self.issue("dispatch")
+        self.invoke(False, *integrate)
+        worker = self.issue("pre-edit")
+        self.invoke(True, *integrate)
+        for index in (-4, -2):
+            args = integrate.copy()
+            del args[index:len(args)+index+2]
+            self.invoke(False, *args)
+        for receipt in (dispatch, worker):
+            path = self.root / (receipt["role"] + ".json")
+            for bad in ("{", "null", "{}", json.dumps(worker if receipt is dispatch else dispatch)):
+                path.write_text(bad)
+                self.invoke(False, *integrate)
+            for key, value in dict(status="BLOCKED", task="labels", attempt="a2", revision=1,
+                                   mode="unattended", start_sha="a"*40, design_sha256="b"*64).items():
+                with self.subTest(role=receipt["role"], key=key):
+                    path.write_text(json.dumps({**receipt, key: value}))
+                    self.invoke(False, *integrate)
+                    if receipt is dispatch:
+                        self.invoke(False, *pre)
+            path.write_text(json.dumps(receipt))
+        self.invoke(False, *integrate, "--mode", "unattended")
+        self.record["architecture"]["defaults"] = "New uncalibrated threshold"
+        self.invoke(False, *integrate)
+        self.invoke(False, *pre)
+
+    def test_matching_receipts_cannot_substitute_a_non_ancestor_or_short_sha(self):
+        start = self.git("rev-parse", "HEAD")
+        self.record["product_design"] = product_exemption(DIRECTED)
+        self.record["architecture"]["published"] = True
+        args = self.receipt_args("dispatch", start)
+        dispatch = json.loads(self.invoke(True, *args))
+        unrelated = self.git("commit-tree", "HEAD^{tree}", "-m", "Other root")
+        for ref in (unrelated, "HEAD", start[:12], self.git("rev-parse", "HEAD^{tree}"), start):
+            with self.subTest(ref=ref):
+                for role in ("dispatch", "pre-edit"):
+                    path = self.root / (role + ".json")
+                    path.write_text(json.dumps(dict(dispatch, role=role, start_sha=ref)))
+                self.invoke(ref == start, *self.receipt_args("integration", ref))
 
     def test_committed_design(self):
         self.check_gate(True, "--mode", "interactive")
