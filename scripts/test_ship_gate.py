@@ -62,6 +62,20 @@ class ShipGate(unittest.TestCase):
         self.data.update(target=target, verification=self.verify(self.base, tip))
         self.check("publish", 0, **self.data)
 
+    def test_nested_checkout_cannot_hide_docs_with_relative_diff(self):
+        self.git("config", "diff.relative", "true")
+        source = self.repo / "src"
+        source.mkdir()
+        self.commit("src/change", "new\n")
+        tip = self.commit("extra.md", "also delivered\n")
+        full = self.verify(self.base, tip)
+        self.repo = source
+        self.data["verification"] = self.verify(self.base, tip)
+        self.assertNotEqual(self.data["verification"]["patch_id"], full["patch_id"])
+        self.check("publish", 1, **self.data)
+        self.data["verification"] = full
+        self.check("publish", 0, **self.data)
+
     def test_whitespace_and_stale_head_require_refreshed_receipt(self):
         tip = self.commit("code", "a  b\n")
         self.check("draft", 1, **self.data)
