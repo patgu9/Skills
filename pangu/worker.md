@@ -14,7 +14,9 @@ For batch work, check the brief, run commands and return proof under [Batch coor
 
 ## Before feature edits
 
-Apply the [feature design check](../agent-dispatch/SKILL.md#feature-design-check) before any feature production or test write, including scaffolding. If the brief lacks evidence, the scope differs or the check fails, return `BLOCKED` without editing. Treat this as a prerequisite even if the kickoff omits the check. Report the revision and worker receipt.
+Apply the [feature design check](../agent-dispatch/SKILL.md#feature-design-check) before any feature production or test write, including scaffolding. Check the published handoff and run `--stage pre-edit` with this attempt's dispatch receipt in your checkout. If the brief lacks evidence, the scope differs or the check fails, return `BLOCKED` without editing. Treat this as a prerequisite even if the kickoff omits the check. Return the revision and the exact pre-edit receipt.
+
+If implementation exposes a new user-visible decision, stop affected work before choosing a default or encoding it in tests. For example, an uncalibrated silence threshold can cut off quiet speakers. Report the choice, user impact, source of the proposed value (or missing evidence), and validation results or the check still needed. Return `BLOCKED` for decision review and a scope revision. Resume only with the revised design and fresh attempt evidence under the feature design check.
 
 ## Test-driven edits
 
