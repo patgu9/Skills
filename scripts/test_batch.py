@@ -9,6 +9,9 @@ import unittest
 
 
 CLI = Path(__file__).resolve().parents[1] / "agent-dispatch/scripts/batch.py"
+VERDICTS = ("BLOCKED", "PASS", " issues ", "FAIL", "Pass+Notes", "BLOCKED: missing Live",
+            "ISSUES - stale head", "fail: tests", '{"verdict":"PASS"}', '{"status":"BLOCKED"}',
+            '["FAIL"]', '"PASS"')
 
 
 def task(*writes, deps=(), **fields):
@@ -217,6 +220,34 @@ except ValueError:
         self.call("complete", "c", 1, 1, head, "stale", code=1)
         self.call("claim", "a", 2, 1, "p", code=1)
         self.call("claim", "a", 2, 2, "p")
+
+    def test_verdict_cannot_complete_claim_or_unlock_dependent(self):
+        self.init({"M1": task("src"), "M2": task(deps=["M1"])})
+        claimed = self.call("claim", "M1", 1, 1, "pool")
+        for verdict in VERDICTS:
+            self.call("complete", "M1", 1, 1, self.base, verdict, code=1)
+            state = self.call("resume")
+            self.assertEqual(state["claims"], claimed["claims"])
+            self.assertEqual(state["results"], {})
+            self.assertEqual(state["ready"], [])
+        self.call("claim", "M2", 1, 1, "pool", code=1)
+        ref = "reviews/M1-PASS.json"
+        state = self.call("complete", "M1", 1, 1, self.base, ref)
+        self.assertEqual(state["results"]["M1"]["verifier"], ref)
+        self.assertEqual(state["ready"], ["M2"])
+
+    def test_verdict_cannot_replace_integration_reference(self):
+        self.init({"a": task()})
+        self.call("claim", "a", 1, 1, "pool")
+        self.call("complete", "a", 1, 1, self.base, "review-a")
+        for verdict in VERDICTS:
+            self.call("integrate", 1, self.base, verdict, code=1)
+        self.assertIsNone(self.call("resume")["integration"])
+        self.call("ship", 1, code=1)
+        ref = "https://example.org/issues/42#review"
+        state = self.call("integrate", 1, self.base, ref)
+        self.assertEqual(state["integration"]["verifier"], ref)
+        self.assertFalse(self.call("ship", 1)["draft"])
 
     def test_completion_uses_pinned_diff_including_deleted_paths(self):
         self.init({"a": task("new")})
