@@ -184,7 +184,17 @@ def checked_head(head):
 
 
 def receipt(base, head, verifier, writes):
-    require(verifier.strip() and verifier.strip().lower() not in ("tbd", "missing"), "provide verifier receipt")
+    ref = verifier.strip()
+    error = "provide a verifier receipt reference, not a verdict"
+    require(ref.lower() not in ("", "tbd", "missing", "pass", "pass+notes"), error)
+    require(not re.match(r"(?:blocked|issues|fail)(?:$|[\s:])", ref, re.I), error)
+    if ref.startswith(("{", "[", '"')):
+        try:
+            json.loads(ref)
+        except json.JSONDecodeError:
+            pass
+        else:
+            raise ValueError(error)
     checked_head(head)
     git("merge-base", "--is-ancestor", base, head)
     paths = git("diff", "--no-relative", "--no-ext-diff", "--no-renames", "--name-only", "-z",
