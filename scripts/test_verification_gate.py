@@ -95,6 +95,20 @@ class VerificationGateTests(unittest.TestCase):
             del self.receipts["evidence"][key]
             self.check("BLOCKED", key)
 
+    def test_sc_cells_are_not_headers_or_removed_by_empty_columns(self):
+        self.contract.write_text(DESIGN + """
+| Check window | ID | Field |
+| --- | --- | --- |
+|| **SC4** | Active |
+| Pre-ship | SC5 | ID |
+""")
+        self.git("commit", "-qam", "Additional outcomes")
+        head = self.git("rev-parse", "HEAD")
+        diff = self.git("diff", f"{self.pin['base']}..{head}") + "\n"
+        for record in (self.requirements, self.receipts):
+            record.update(head=head, patch_id=self.git("patch-id", "--verbatim", data=diff).split()[0])
+        self.check("BLOCKED", "SC4", "SC5")
+
     def test_replay_cannot_replace_live_even_with_notes(self):
         self.receipts["notes"] = ["Human can try Live later"]
         del self.receipts["evidence"]["SC1"]["Live"]
