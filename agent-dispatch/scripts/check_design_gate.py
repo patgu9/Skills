@@ -1,12 +1,14 @@
 """Check a design record from stdin against the current project and scope revision."""
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
 import sys
 
 
+PRODUCT_STATUSES = ("RUN", "REUSE", "EXEMPT")
 PRODUCT_RULES = (
     "Directed engineering feature",
     "Small, non-interactive, or already-covered change",
@@ -90,7 +92,7 @@ def check_contract(product, mode):
 
 
 def check_product(product, mode):
-    status = required(product, "status", ("RUN", "REUSE", "EXEMPT"))
+    status = required(product, "status", PRODUCT_STATUSES)
     if status == "REUSE" and product.get("contract_change") is not False:
         raise ValueError("REUSE requires contract_change: false, otherwise update the contract with RUN")
     if status != "EXEMPT":
@@ -114,7 +116,10 @@ def check_arena(arena, revision):
     if trigger and rule not in ARENA_OVERRIDES:
         raise ValueError("run arena or document an earlier settled arena or explicit user opt-out")
     if rule == "Earlier settled arena":
-        check_revision(arena, "settled_revision", revision, "arena.")
+        if "covers_revision" in arena or "settled_revision" not in arena:
+            check_revision(arena, "covers_revision", revision, "arena.")
+        if "settled_revision" in arena:
+            check_revision(arena, "settled_revision", revision, "arena.")
 
 
 def check(record, revision, mode):
@@ -133,6 +138,74 @@ def check(record, revision, mode):
         required(throughput, key)
 
 
+def example(status):
+    product = dict(revision=1, status=status)
+    if status == "EXEMPT":
+        product.update(rule=PRODUCT_RULES[0], reason="Only lookup cost changes",
+                       new_user_behavior=False, contract_change=False, product_trigger=False)
+    else:
+        product.update(contract="doc/importer/product-design.md", commit="<full commit SHA>")
+        if status == "REUSE":
+            product["contract_change"] = False
+    return {
+        "scope_revision": 1,
+        "scope": "Index imported rows by ID",
+        "product_design": product,
+        "arena": dict(revision=1, status="EXEMPT", rule="Localized single-module change",
+                      hard_trigger=False, evidence="Only importer lookup changes"),
+        "architecture": dict(revision=1, status="SETTLED", published=False,
+                             handoff="Main thread, importer revision 1",
+                             candidates="Dict over sorted index for exact lookup",
+                             signatures="index(rows) -> dict", seam="Pure row index",
+                             files="importer.py, test_importer.py", defaults="None",
+                             checks="First duplicate ID wins"),
+        "throughput": dict(revision=1, blocking="Pin duplicate handling",
+                           independent="None, single module", shared="Importer tests",
+                           split="One owner for tests and code"),
+    }
+
+
+def compact(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"))
+
+
+def match_receipt(path, role, expected):
+    if not path:
+        raise ValueError(f"supply --{role}-receipt for this attempt")
+    with open(path, encoding="utf-8") as source:
+        receipt = json.load(source)
+    if compact(receipt) != compact(dict(expected, role=role)):
+        raise ValueError(f"{path} does not match the required {role} receipt for this attempt")
+
+
+def stage_receipt(record, args):
+    if record["architecture"].get("published") is not True:
+        raise ValueError("publish the architecture handoff before dispatch and set architecture.published to true")
+    task = required(vars(args), "task")
+    attempt = required(vars(args), "attempt")
+    head = git("cannot determine worker HEAD", "rev-parse", "--verify", "HEAD").strip()
+    start = args.start_sha
+    if not start or not re.fullmatch("[0-9a-f]+", start) or len(start) != len(head):
+        raise ValueError("supply --start-sha with the full starting commit SHA")
+    if args.stage == "integration":
+        problem = "--start-sha must be a commit in the worker HEAD history"
+        if git(problem, "cat-file", "-t", start).strip() != "commit":
+            raise ValueError(problem)
+        git(problem, "merge-base", "--is-ancestor", start, head)
+    elif start != head:
+        raise ValueError("HEAD must match --start-sha at dispatch and before the first edit")
+
+    expected = dict(status="PASS", task=task, attempt=attempt, revision=args.revision,
+                    mode=args.mode, start_sha=start,
+                    design_sha256=hashlib.sha256(compact(record).encode()).hexdigest())
+    if args.stage in ("pre-edit", "integration"):
+        match_receipt(args.dispatch_receipt, "dispatch", expected)
+    if args.stage == "integration":
+        match_receipt(args.pre_edit_receipt, "pre-edit", expected)
+        expected["worker_head"] = head
+    return dict(expected, role=args.stage)
+
+
 class Parser(argparse.ArgumentParser):
     def error(self, message):
         raise ValueError(message)
@@ -140,13 +213,33 @@ class Parser(argparse.ArgumentParser):
 
 def main():
     parser = Parser(description=__doc__)
-    parser.add_argument("--revision", required=True, type=int)
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--revision", type=int)
+    action.add_argument("--example", choices=PRODUCT_STATUSES, help="print a template and exit")
     parser.add_argument("--mode", choices=("interactive", "unattended"), default="interactive")
+    parser.add_argument("--stage", choices=("dispatch", "pre-edit", "integration"))
+    parser.add_argument("--task")
+    parser.add_argument("--attempt")
+    parser.add_argument("--start-sha")
+    parser.add_argument("--dispatch-receipt", metavar="FILE")
+    parser.add_argument("--pre-edit-receipt", metavar="FILE")
     try:
         args = parser.parse_args()
+        if not args.stage and any(v is not None for v in (
+                args.task, args.attempt, args.start_sha, args.dispatch_receipt, args.pre_edit_receipt)):
+            raise ValueError("receipt options require --stage")
+        if args.example:
+            if args.stage:
+                raise ValueError("examples cannot issue receipts")
+            print(json.dumps(example(args.example), indent=2))
+            return 0
         if args.revision < 1:
             raise ValueError("--revision must be a positive integer")
-        check(json.load(sys.stdin), args.revision, args.mode)
+        record = json.load(sys.stdin)
+        check(record, args.revision, args.mode)
+        if args.stage:
+            print(compact(stage_receipt(record, args)))
+            return 0
     except (ValueError, OSError, subprocess.TimeoutExpired, RecursionError) as error:
         print(f"BLOCKED: {error}")
         return 1
