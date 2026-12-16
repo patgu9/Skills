@@ -8,6 +8,7 @@ import unittest
 
 
 CLI = Path(__file__).resolve().parents[1] / "verify/scripts/check_verification_gate.py"
+SHIP = Path(__file__).resolve().parents[1] / "ship/scripts/check_ship_gate.py"
 CONTRACT = "doc/voice/product-design.md"
 DESIGN = """# Voice
 
@@ -67,9 +68,9 @@ class VerificationGateTests(unittest.TestCase):
         return subprocess.run(["git", *args], cwd=self.root, env=self.env, input=data,
                               capture_output=True, text=True, timeout=10, check=True).stdout.rstrip("\n")
 
-    def check(self, verdict, *gaps, raw=None):
+    def check(self, verdict, *gaps, raw=None, cwd=None):
         data = dict(requirements=self.requirements, receipts=self.receipts)
-        run = subprocess.run([sys.executable, str(CLI), "--target", "target"], cwd=self.root,
+        run = subprocess.run([sys.executable, str(CLI), "--target", "target"], cwd=cwd or self.root,
                              env=self.env, text=True, input=json.dumps(data) if raw is None else raw,
                              capture_output=True, timeout=15)
         self.assertEqual(run.returncode, 0 if verdict.startswith("PASS") else 1, run.stderr + run.stdout)
@@ -82,6 +83,46 @@ class VerificationGateTests(unittest.TestCase):
             for key in self.pin:
                 self.assertEqual(result[key], self.requirements[key])
             self.assertEqual(result["patch_id"], self.pin["patch_id"])
+        return result
+
+    def test_relative_diff_cannot_hide_docs_from_nested_checkout(self):
+        src = self.root / "src"
+        src.mkdir()
+        (src / "voice.py").write_text("enabled = True\n")
+        self.git("add", "src")
+        self.git("commit", "-qm", "Enable voice")
+        self.git("config", "diff.relative", "true")
+        partial = self.git("diff", "--relative=src", self.pin["base"], "HEAD", "--", "src") + "\n"
+        for record in (self.requirements, self.receipts):
+            record.update(head=self.git("rev-parse", "HEAD"),
+                          patch_id=self.git("patch-id", "--verbatim", data=partial).split()[0])
+        self.check("BLOCKED", "patch_id", cwd=src)
+
+    def test_ship_accepts_real_verification_receipt_with_local_diff_overrides(self):
+        self.git("config", "diff.relative", "true")
+        self.git("config", "diff.local.textconv", "false")
+        (self.root / ".git/info/attributes").write_text("*.md diff=local\n")
+        self.env["GIT_EXTERNAL_DIFF"] = "false"
+        receipt = self.check("PASS", cwd=self.contract.parent)
+        evidence = dict(authority="publish", target="target", verification=receipt, open_decisions=[])
+        run = subprocess.run([sys.executable, str(SHIP), "publish"], cwd=self.root,
+                             env=self.env, text=True, input=json.dumps(evidence),
+                             capture_output=True, timeout=15)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        result = json.loads(run.stdout)
+        for key in ("base", "head", "patch_id"):
+            self.assertEqual(result[key], self.pin[key])
+
+    def test_git_replacement_cannot_change_verified_tree(self):
+        self.git("replace", "HEAD", "target")
+        self.check("PASS")
+
+    def test_criss_cross_history_requires_unique_merge_base(self):
+        left, right = self.pin["head"], self.git("rev-parse", "target")
+        for branch, a, b in (("target", left, right), ("feature", right, left)):
+            tip = self.git("commit-tree", a + "^{tree}", "-p", a, "-p", b, "-m", branch)
+            self.git("update-ref", "refs/heads/" + branch, tip)
+        self.check("BLOCKED", "merge base")
 
     def test_pass_with_legacy_but_without_post_launch_metric(self):
         self.check("PASS")

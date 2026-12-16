@@ -13,6 +13,16 @@ SCRIPT = "[Check](scripts/check_design_gate.py)"
 ISOLATION = "[Isolation](../SKILL.md#task-branch-isolation)"
 AUDIT = "[Audit](../../verify/SKILL.md#step-6-record-the-verdict-and-hand-off)"
 REPORT = f"## Report the outcome\n{AUDIT}\n"
+ROUTES = {
+    "pangu/SKILL.md": ("## Core invariants", (
+        "[Ship](../ship/SKILL.md#run-the-preflight)",
+        "[Babysit](playbooks/pr-babysit.md)",
+    )),
+    "ship/SKILL.md": ("## Run the preflight", ("[Ship check](scripts/check_ship_gate.py)",)),
+    "verify/SKILL.md": ("## Step 4. Run independent verification", (
+        "[Verify check](scripts/check_verification_gate.py)",
+    )),
+}
 GATES = (
     "## Gate 1. Product contract\n"
     "[Product](../../product-design/SKILL.md#when-to-run-and-status-values)\n",
@@ -23,7 +33,10 @@ GATES = (
     "[Throughput](../../agent-dispatch/SKILL.md#throughput-checkpoint)\n",
     "## Gate 4. Implement with TDD\n"
     "[Design](../../agent-dispatch/SKILL.md#feature-design-check)\n",
-    f"## Gate 5. Integrate and verify\n{ISOLATION}\n",
+    f"## Gate 5. Integrate and verify\n{ISOLATION}\n"
+    "[Integration](../../agent-dispatch/SKILL.md#feature-design-check)\n"
+    "[Manifest](../../verify/SKILL.md#feature-verification-manifest)\n"
+    "[Preflight](../../ship/SKILL.md#run-the-preflight)\n",
 )
 PLAYBOOK = "".join(GATES) + REPORT
 
@@ -39,6 +52,9 @@ class PlaybookGateTests(unittest.TestCase):
         for owner in OWNERS:
             self.write(owner, DESIGN)
         self.write(DISPATCH, f"## Feature design check\n{SCRIPT}\n")
+        for path, (heading, links) in ROUTES.items():
+            prefix = DESIGN + "\n" if path in OWNERS else ""
+            self.write(path, prefix + heading + "\n" + "\n".join(links) + "\n")
 
     def write(self, rel, text):
         path = self.root / rel
@@ -84,6 +100,18 @@ class PlaybookGateTests(unittest.TestCase):
                     self.write(FEATURE, PLAYBOOK.replace(link, "") + link)
                     self.check(1)
 
+    def test_deleted_or_misplaced_delivery_links(self):
+        routes = {path: links for path, (_, links) in ROUTES.items()}
+        routes[FEATURE] = GATES[4].splitlines()[2:]
+        for path, links in routes.items():
+            original = (self.root / path).read_text(encoding="utf-8")
+            for link in links:
+                for moved in ("", f"## Elsewhere\n{link}\n"):
+                    with self.subTest(path=path, link=link, moved=bool(moved)):
+                        self.write(path, original.replace(link, "") + moved)
+                        self.check(1)
+            self.write(path, original)
+
     def test_fenced_gate_does_not_count(self):
         self.write(FEATURE, f"```md\n{GATES[0]}```\n" + PLAYBOOK.removeprefix(GATES[0]))
         self.check(1)
@@ -95,10 +123,11 @@ class PlaybookGateTests(unittest.TestCase):
 
     def test_each_owner_needs_a_direct_link(self):
         for owner in OWNERS:
+            original = (self.root / owner).read_text(encoding="utf-8")
             with self.subTest(owner=owner):
-                self.write(owner, f"`{DESIGN}`\n[Dispatch](../agent-dispatch/SKILL.md)")
+                self.write(owner, original.replace(DESIGN, f"`{DESIGN}`\n[Dispatch](../agent-dispatch/SKILL.md)"))
                 self.check(1)
-            self.write(owner, DESIGN)
+            self.write(owner, original)
 
     def test_dispatch_needs_script_in_design_section(self):
         for body in ("", f"## Next section\n{SCRIPT}"):
