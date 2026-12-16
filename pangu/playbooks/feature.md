@@ -27,7 +27,8 @@ Pass the [feature design check](../../agent-dispatch/SKILL.md#feature-design-che
 ## Gate 5. Integrate and verify
 
 1. Inspect `git log -p` in the main thread for TDD commit order, small verifiable commits, and diff quality.
-2. Finish via [pangu](../SKILL.md)'s shared delivery sequence: integrate reviewed commits onto the task's working branch (see [Task branch isolation](../SKILL.md#task-branch-isolation)) and run [verify](../../verify/SKILL.md) on the real runtime channel (which also handles `interrogate` escalation in Step 5 and `safe` worktree cleanup in Step 6). Enter [ship](../../ship/SKILL.md) only when delivery is requested after `PASS` or `PASS+NOTES`.
+2. Run the [design integration check](../../agent-dispatch/SKILL.md#feature-design-check) for each attempt before accepting its head. Integrate reviewed commits on the [task branch](../SKILL.md#task-branch-isolation).
+3. Run [Verify](../../verify/SKILL.md) on the real channel with the [feature verification manifest](../../verify/SKILL.md#feature-verification-manifest). For authorized delivery, require a delivery `PASS` or `PASS+NOTES` and run the [Ship preflight](../../ship/SKILL.md#run-the-preflight).
 
 ## Report the outcome
 

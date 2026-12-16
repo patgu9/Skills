@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -32,16 +33,27 @@ def mapping(value):
 
 
 def git(*args, data=None):
-    run = subprocess.run(["git", *args], input=data, capture_output=True, timeout=30)
+    run = subprocess.run(["git", "--no-replace-objects", *args], input=data, capture_output=True,
+                         env=dict(os.environ, GIT_NO_LAZY_FETCH="1"), timeout=30)
     if run.returncode:
         raise ValueError(f"git {args[0]} failed")
     return run.stdout
 
 
+def commit(ref):
+    if not ref:
+        raise ValueError("expected a target ref or SHA")
+    return git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").decode().strip()
+
+
 def identity(target):
-    head = git("rev-parse", "HEAD").decode().strip()
-    base = git("merge-base", target, head).decode().strip()
-    patch = git("patch-id", "--verbatim", data=git("diff", f"{base}..{head}")).split()
+    head = commit("HEAD")
+    bases = git("merge-base", "--all", commit(target), head).decode().split()
+    if len(bases) != 1:
+        raise ValueError("resolve the ambiguous merge base")
+    base = bases[0]
+    diff = git("diff", "--no-relative", "--no-ext-diff", "--no-textconv", base, head, "--")
+    patch = git("patch-id", "--verbatim", data=diff).split()
     if len(patch) != 2:
         raise ValueError("expected one non-empty patch_id")
     return dict(base=base, head=head, patch_id=patch[0].decode())
@@ -173,6 +185,8 @@ def check(record, target):
             if req.get(key) != value or receipts.get(key) != value:
                 gaps.append(f"stale or missing {key}")
         coverage(req, pin, criteria, gaps)
+        if commit("HEAD") != pin["head"]:
+            gaps.append("HEAD moved during the check")
     except (ValueError, OSError, subprocess.TimeoutExpired) as error:
         gaps.append(str(error))
 

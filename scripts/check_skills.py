@@ -8,7 +8,7 @@ Enforces:
   - auto-trigger: only pangu/SKILL.md may omit 'disable-model-invocation: true'.
   - catalog: every pangu/playbooks/*.md is listed in pangu/SKILL.md.
   - playbook-gates: check branch isolation, verification audit links, ordered
-    feature gates, and direct links to the feature design check.
+    feature gates, and direct links to design, verification and delivery checks.
   - batch-links: require one batch coordination heading and direct caller links.
   - rebase-safety: every 'git rebase --onto' command passes '--no-update-refs'.
 
@@ -46,7 +46,11 @@ FEATURE_GATES = {
         "../../agent-dispatch/SKILL.md#throughput-checkpoint",
     ),
     "## Gate 4. Implement with TDD": ("../../agent-dispatch/SKILL.md#feature-design-check",),
-    FEATURE_INTEGRATION: (),
+    FEATURE_INTEGRATION: (
+        "../../agent-dispatch/SKILL.md#feature-design-check",
+        "../../verify/SKILL.md#feature-verification-manifest",
+        "../../ship/SKILL.md#run-the-preflight",
+    ),
 }
 
 
@@ -396,16 +400,24 @@ def check_playbook_gates(root: pathlib.Path) -> list[str]:
                 f"Fix: add [Feature design check]({design})."
             )
 
-    dispatch = "agent-dispatch/SKILL.md"
-    script = "scripts/check_design_gate.py"
-    if not any(
-        heading == "## Feature design check" and script in links
-        for heading, links in section_links(root / dispatch)
-    ):
-        errors.append(
-            f"[PLAYBOOK_GATE] {dispatch}: missing feature design check script link. "
-            f"Fix: add [Design gate checker]({script}) under '## Feature design check'."
-        )
+    routes = {
+        ("agent-dispatch/SKILL.md", "## Feature design check"): ("scripts/check_design_gate.py",),
+        ("pangu/SKILL.md", "## Core invariants"): (
+            "../ship/SKILL.md#run-the-preflight", "playbooks/pr-babysit.md",
+        ),
+        ("ship/SKILL.md", "## Run the preflight"): ("scripts/check_ship_gate.py",),
+        ("verify/SKILL.md", "## Step 4. Run independent verification"): (
+            "scripts/check_verification_gate.py",
+        ),
+    }
+    for (rel, heading), targets in routes.items():
+        sections = list(section_links(root / rel))
+        for target in targets:
+            if not any(title == heading and target in links for title, links in sections):
+                errors.append(
+                    f"[PLAYBOOK_GATE] {rel}: missing direct link under '{heading}'. "
+                    f"Fix: add a Markdown link to '{target}' in that section."
+                )
     return errors
 
 

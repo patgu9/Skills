@@ -22,6 +22,7 @@ Follow these six steps in order. For **every feature**, including each phase and
 Inspect `git log -p` and test output against [the tdd skill](../tdd/SKILL.md):
 
 - Commit ordering and proof match the change-type table in [tdd](../tdd/SKILL.md#proof-by-change-type).
+- For each required Red, inspect the raw command, exit status and failure at the Red revision. Confirm the intended behavior failed and the same check passed on Green. Reject unrelated setup, import or fixture failures.
 - Assertions check observable behavior through public interfaces—never asserting private helpers, using brittle mocks, weakening existing checks, or adding lint suppressions on production code to match a Red test signature.
 - Tests cover every applicable `F<n>-AC<m>`, `F<n>-E<m>`, and `Pre-ship` `SC<n>` (including legacy `SC<n>` rows without a `Check window`), or the `architect` Pre-ship outcome checks when `product-design` was skipped. For `Post-launch` `SC<n>` metrics, verify only in-scope telemetry hooks.
 - No check is disabled or soft-failed. Any loosened repo gate (raised budget or allowlist entry) requires verifier proof plus user approval, or pre-authorized run bounds flagged `Assumed default (TBD)` in the report and PR.
@@ -40,7 +41,7 @@ Verify actual written state, output, or diffs directly on the integrated `HEAD` 
 
 For batches, have the non-author verifier audit revisions, actual write scope, decision evidence and executor receipts against [Batch coordination](../agent-dispatch/SKILL.md#batch-coordination). Report proven bypasses as `ISSUES` and missing proof as `BLOCKED`.
 
-Compute the whitespace-sensitive diff identity with `git diff <merge-base>..<head> | git patch-id --verbatim` and bind receipts to `<head>`, `<merge-base>`, and changed symbols and hunk context.
+Use the [manifest commands](#feature-verification-manifest) to identify the whole patch, including docs. Bind receipts to the unique merge base, head, whitespace-sensitive patch ID, changed symbols and hunk context.
 
 ### Feature verification manifest
 
@@ -55,9 +56,12 @@ Run [the checker](scripts/check_verification_gate.py) from the project root with
 
 ```sh
 target=HEAD^
-head=$(git rev-parse HEAD)
-base=$(git merge-base "$target" "$head")
-patch=$(git diff "$base..$head" | git patch-id --verbatim | cut -d' ' -f1)
+head=$(git --no-replace-objects rev-parse --verify --end-of-options 'HEAD^{commit}')
+tip=$(git --no-replace-objects rev-parse --verify --end-of-options "$target^{commit}")
+base=$(git --no-replace-objects merge-base --all "$tip" "$head") || exit 1
+test "$(printf '%s\n' "$base" | wc -l)" -eq 1 || exit 1
+patch=$(git --no-replace-objects diff --no-relative --no-ext-diff --no-textconv "$base" "$head" -- |
+  git --no-replace-objects patch-id --verbatim | cut -d' ' -f1)
 python3 -B "$V" --target "$target" <<JSON
 {
   "requirements": {
@@ -110,14 +114,14 @@ Dispatch fresh non-author workers through `delegate_task` under [agent-dispatch]
 - **Single verifier.** Localized change in one module and channel (`role: "test"`, `isolation: "worktree"` for live or compiled probe runs, or `role: "review"`, `isolation: "shared"` for strictly read-only reviews on a clean tree).
 - **Parallel verification swarm.** Fan out 2 to 6 async workers when work spans multiple `verify-<app>/features/` entries, crosses module boundaries, touches shared contracts, exercises multiple channels, or needs broad regression or fuzzing coverage. Partition into disjoint lanes with explicit evidence contracts and **deduplicated execution**: assign full offline lint/unit/integration suites to **one** worktree execution lane rather than repeating identical offline runs across the main thread, read-only audit lanes, and live lanes. Keep `isolation: "shared"` review lanes strictly read-only (no repo builds or edits; any lane compiling or executing throwaway probes uses `isolation: "worktree"` or self-cleaned `/tmp` probes leaving the repo untouched). Return concise redacted receipts inline rather than relying on uncleaned `/tmp` log files as the sole proof.
 
-Include `<base_sha>..<head_sha>`, `--verbatim` `git patch-id`, assigned slice, required evidence type, and pass predicates in every brief. Instruct workers to report every defect they can prove. For feature audits include the revision history, design evidence and both check receipts.
+Include `<base_sha>..<head_sha>`, `--verbatim` `git patch-id`, assigned slice, required evidence type, and pass predicates in every brief. Instruct workers to report every defect they can prove. For feature audits include the revision history and the evidence in task 4 below.
 
 Across the verifier or swarm lanes, require:
 
 1. Rerunning all required unit, integration, and E2E suites for affected downstream modules (assigned once to an execution lane in a swarm). When CI is configured (such as `.github/workflows/`), compare the local OS, SDK, and toolchain with the runner targets. If any local version is newer, audit new version-gated APIs for compile-time guards (`#if compiler(...)` or feature gates) before sign-off. Runtime `#available` checks alone cannot protect against missing compiler or SDK support. Check headless CI defaults and OS-sensitive UI assertions too.
 2. Auditing TDD commit ordering, public-interface test quality, and absence of test-induced lint suppressions.
 3. Running live end-to-end proof on assigned live lanes (and formal checks when covered). Read-only audit and doc-only lanes return review receipts instead of live execution proof.
-4. Independently audit scope, Step 1 `code-hygiene` and `blast-radius` outcomes and conformance to [architect](../architect/SKILL.md). For features, require the [feature design check](../agent-dispatch/SKILL.md#feature-design-check) records and both receipts for each dispatched revision. Compare the actual directives, handoffs, matching contract IDs and diff against each decision, including exemptions and subsequent changes. Confirm the main-thread handoff preceded dispatch, the worker checked before edits, and no obsolete results were integrated. Flag missing evidence as `BLOCKED` and proven mismatches as `ISSUES`. Check that architecture changes updated the relevant docs and guards. This audit verifies Step 1.
+4. Independently audit scope, Step 1 `code-hygiene` and `blast-radius` outcomes and conformance to [architect](../architect/SKILL.md). For each feature attempt, including retries and resumes, require the [design record](../agent-dispatch/SKILL.md#feature-design-check), dispatch and pre-edit receipts, and integration result. Match task, attempt, revision, mode, start SHA and design digest across all three outputs. Check `worker_head` against the reviewed commit. Audit actual directives, exemptions, contract IDs, handoff and check order against the history and diff. Confirm no obsolete result was integrated. Flag missing evidence as `BLOCKED` and proven mismatches as `ISSUES`. Check that architecture changes updated the relevant docs and guards.
 5. Returning one worker status (`PASS`, `ISSUES`, or `BLOCKED`) with exact command or review receipts, head SHA, base SHA, and `--verbatim` `git patch-id`.
 
 Audit every receipt in the main thread. Drop any result missing commit SHAs, `--verbatim` `git patch-id`, or assigned evidence, and respawn once. After a second miss, record the gap and treat that slice as `BLOCKED`.
