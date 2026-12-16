@@ -60,9 +60,11 @@ Handle vendor and runner gaps:
 
 ## Phase 3. Run a cross-vendor judge
 
-When at least 2 candidates finish, dispatch one read-only judge from a vendor family distinct from the parent thread (`delegate_task`, `role: "review"`, `isolation: "shared"`, `mode: "async"`). Pass the brief, rubric, and neutrally labeled candidates (`Candidate A`, `Candidate B`) with rationales and paths or commit ranges. Omit model names, vendor names, and your own scores.
+When at least 2 candidates finish, select one enabled judge from the `arena cross-judge pool`. Require a known vendor family different from the parent's. Exclude `auto` and `inherit-parent`. Prefer families that ran no candidate, preserving pool order within each group. If only a runner family qualifies, disclose the overlap in the synthesis and independently cross-check its candidate's scores against the rubric and source evidence.
 
-Require per-criterion scores, rationale, and one recommended base. If parent vendor is unknown, pick an enabled flagship and note the check skipped. Retry once on a different vendor if the judge call fails. If no distinct vendor succeeds, skip the judge and state why (never treat a same-vendor judge as cross-vendor).
+Dispatch a read-only judge (`delegate_task`, `role: "review"`, `isolation: "shared"`, `mode: "async"`). Pass the brief, rubric, and neutrally labeled candidates (`Candidate A`, `Candidate B`) with rationales and paths or commit ranges. Omit model names, vendor names, and your own scores.
+
+Require per-criterion scores, rationale, and one recommended base. Retry a failed call once with another eligible family in the same preference order. If the parent family is unknown or no eligible judge succeeds, skip the judge and report the gap.
 
 ## Phase 4. Pick one base
 

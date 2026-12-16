@@ -6,9 +6,9 @@ Skip this playbook for obvious 1-to-2-file changes and route to [architect](../.
 
 ## Gather required context
 
-- Apply the [product decision](../../product-design/SKILL.md#when-to-run-and-status-values) before planning. Apply the [feature design check](../../agent-dispatch/SKILL.md#feature-design-check) to each feature unit before edits.
+- Apply the [product decision](../../product-design/SKILL.md#when-to-run-and-status-values) before planning. Carry the calling run's session mode and bounds into the plan.
 - Settle open empirical forks through [prototype](prototype.md) before freezing the plan. If `prototype` returns `inconclusive` or `no executable fork`, hold the plan and ask or rescope.
-- Ask the user only about product or preference calls no experiment can settle.
+- In interactive mode, ask only about product or preference calls no experiment can settle. In unattended mode, follow [product-design](../../product-design/SKILL.md#2-clarify-before-guessing).
 
 ## Settle top-level architecture
 
@@ -39,11 +39,9 @@ Add one section per PR with checkboxes for:
 
 Require every applicable TDD, live verification, and performance box to pass before a PR counts as verified. Mark every user-interaction PR for human review before merge.
 
-## Return the plan and stop
+## Return the plan and route execution
 
-Reply with the plan file path, `arena` gate status, dependency summary, PRs marked for human review, and what stays unproven. Stop without executing until the user explicitly approves.
+Report the plan path, `arena` status, dependencies, PRs requiring human review and remaining gaps. Stop here on a plan-only request. Honor existing execution authority within its bounds.
 
-After approval, choose one route:
-
-- For authorized multi-PR autonomous runs, route to [autopilot](autopilot.md) with explicit publication authority.
-- For step-by-step execution, run each PR in order through [architect](../../architect/SKILL.md), its implementation playbook, [verify](../../verify/SKILL.md), and [ship](../../ship/SKILL.md) when publication or delivery is requested.
+- For authorized continuous multi-PR execution, including local-only work, enter [unattended autopilot](autopilot.md#frame-the-run). Pass the plan and existing decision log path.
+- For step-by-step execution, follow the [unit transition](autopilot.md#advance-one-unit) in interactive mode for the approved unit only. Run its implementation playbook and [Verify](../../verify/SKILL.md). Apply [Ship](../../ship/SKILL.md#entry-and-merge-gates) only for authorized actions.

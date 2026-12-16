@@ -74,7 +74,7 @@ For each real model, clamp mapped efforts and defaults to the allowed values fro
 
 - **Single-model roles:** one entry (`<providerInstanceId>:<model> @ <effort>`, `inherit-parent`, or `auto`).
 - **Parallel panel roles** (`arena runners`, `interrogate`): comma-separated list of distinct vendor families; `arena runners` uses list length as fan-out count (alias entries count toward fan-out), while `interrogate` fans out the first 2–3 distinct families and keeps any additional listed families as quota failover.
-- **Ordered cross-vendor pools** (`verify`, `arena cross-judge pool`, `decision-log`): ordered by preference; `verify` prefers entries whose vendor family differs from the implementation author, while `arena cross-judge pool` and `decision-log` pick the first entry whose vendor family differs from the parent thread (`inherit-parent` and `auto` never serve as cross-vendor judges or auditors).
+- **Ordered cross-vendor pools.** `verify` prefers a vendor family different from the implementation author's. For `arena cross-judge pool`, apply [Arena's judge preference order](../arena/SKILL.md#phase-3-run-a-cross-vendor-judge). `decision-log` picks the first family different from the parent's. Neither `inherit-parent` nor `auto` can serve as a cross-vendor judge or auditor.
 
 Ask whether to accept as-is or edit specific roles, preferring structured choices over free text. Offer detected models (capped at `xhigh` by default; allow `max`/`ultra` only if the user explicitly overrides a role and confirms it) plus `inherit-parent` and `auto`.
 

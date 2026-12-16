@@ -1,8 +1,10 @@
 # Run large and autonomous workstreams
 
-Use this playbook for large cross-cutting tasks matching no narrower playbook, and for authorized unattended or multi-PR runs.
+Use this playbook for authorized unattended runs and large cross-cutting tasks matching no narrower playbook.
 
 ## Frame the run
+
+Explicit authority to work continuously through multiple PRs starts an `unattended` run, even for local-only work. Keep that mode across phases and handoffs within the approved bounds.
 
 Lock five parameters before inspecting or editing code:
 
@@ -10,19 +12,25 @@ Lock five parameters before inspecting or editing code:
 - **Scope size.** Subsystems, files, and PR queue included.
 - **Rigor level.** Required verification bar per unit.
 - **Publication authority.** Default `local-only`. Use `publish-pr` only when the user explicitly requested remote PRs.
-- **Merge authority.** Default `no-merge`. Enable `auto-merge` only for named queue items with explicit user merge authority (never auto-merge a PR marked for human review in `doc/<slug>/plan.md` without human approval).
+- **Merge authority.** Default `no-merge`. Enable `auto-merge` only for named queue items with explicit user merge authority.
 
-A request to state a plan is not a go to run or merge. PRs outside the approved queue stop at merge-ready.
+Planning alone grants no execution authority. Check publication, merge permission and required human approval independently under [Ship](../../ship/SKILL.md#entry-and-merge-gates). Stay within the approved queue.
 
 ## Plan and log decisions
 
 Split work into atomic, verifiable units ordered riskiest unknown first:
 
-1. Open the decision log with [decision-log](../../decision-log/SKILL.md) (`decisions.tsv`, or `.audit/<slug>.tsv` for parallel efforts) and pass that resolved path to downstream handoffs.
-2. Apply the [product decision](../../product-design/SKILL.md#when-to-run-and-status-values) in `unattended` mode before planning. Apply the [feature design check](../../agent-dispatch/SKILL.md#feature-design-check) to each feature unit before edits.
-3. Evaluate [arena](../../arena/SKILL.md#when-to-run-and-exemptions) for top-level cross-PR architecture before decomposing units, and run [architect](../../architect/SKILL.md) (including its pre-selection `arena` gate) before every `feature` unit and cross-boundary change.
+1. Record `unattended`, the five bounds, authority sources and review requirements in the existing [decision log](../../decision-log/SKILL.md). Pass its resolved path to each handoff. On resume, reconcile these rows with current instructions and Git before continuing. Append changes.
+2. Apply the [product decision](../../product-design/SKILL.md#when-to-run-and-status-values) in `unattended` mode before planning.
+3. Settle [top-level architecture](multi-phase-plan.md#settle-top-level-architecture) before decomposing units. Run [architect](../../architect/SKILL.md) for cross-boundary changes.
 4. Assign disjoint file sets to parallel workstreams. Apply [Batch coordination](../../agent-dispatch/SKILL.md#batch-coordination) for dependencies, capacity, status and delivery decisions across sessions or competing builds.
 5. Branch independent PRs off trunk. Stack only when a PR depends on a lower PR. Restack upper agent-owned non-shared branches locally using [ship](../../ship/SKILL.md#transplant-a-stacked-branch), pushing only under `publish-pr` (never push under `local-only`).
+
+## Advance one unit
+
+1. Hold dependent writers until each prerequisite has a non-author `PASS` or `PASS+NOTES` on the integrated head used as their base. Recheck after a base change. Independent units can proceed.
+2. For each feature unit, including the first, refresh [Gates 1–3](feature.md#gate-1-product-contract) against the current scope and base before dispatching any writer. Follow [Gate 4](feature.md#gate-4-implement-with-tdd) for each attempt and [Gate 5](feature.md#gate-5-integrate-and-verify) before advancing.
+3. Append per-unit decisions and proof to the same [decision log](../../decision-log/SKILL.md). Include unit ID, dependencies, revision, base and head, design and verification receipt paths, verdict, blockers, open assumptions and any delivery or review evidence. Require [delivery verification](../../verify/SKILL.md#feature-verification-manifest) for the full feature at final handoff.
 
 ## Execute and verify in parallel
 
@@ -50,7 +58,7 @@ Green CI alone never authorizes a merge.
 | --- | --- |
 | `local-only` | Verify every unit locally via [verify](../../verify/SKILL.md) and stop with a verified local handoff. Never push or open PRs. |
 | `publish-pr` + `no-merge` | Publish verified PRs via [ship](../../ship/SKILL.md). Leave PRs with unresolved `Assumed default (TBD)` as draft (`"draft awaiting confirmation"`). Stop when every PR is merge-ready or `"draft awaiting confirmation"`. |
-| `publish-pr` + `auto-merge` | Fetch trunk, apply trunk rules below, and land cleared PRs via [ship](../../ship/SKILL.md). Hold `"draft awaiting confirmation"` PRs and PRs marked for human review in `doc/<slug>/plan.md`. |
+| `publish-pr` + `auto-merge` | Fetch trunk, apply trunk rules below, and land cleared PRs via [Ship preflight](../../ship/SKILL.md#run-the-preflight). Hold drafts and PRs awaiting required human approval. |
 
 Trunk rules during `auto-merge` prep:
 
