@@ -47,7 +47,7 @@ def delivery(action, evidence):
     base = bases[0]
     require(receipt.get("base") == base and receipt.get("head") == head,
             f"refresh Verify for the full delivery range {base}..{head}")
-    diff = git("diff", "--no-ext-diff", "--no-textconv", base, head, "--")
+    diff = git("diff", "--no-relative", "--no-ext-diff", "--no-textconv", base, head, "--")
     patch = git("patch-id", "--verbatim", data=diff).decode().split()
     require(len(patch) == 2 and receipt.get("patch_id") == patch[0],
             "refresh Verify for the complete nonempty patch including documentation")
