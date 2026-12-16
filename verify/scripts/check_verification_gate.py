@@ -52,15 +52,16 @@ def contract_ids(head, path):
         raise ValueError("expected contract path doc/<slug>/product-design.md")
     document = git("show", f"{head}:{path}").decode()
     required = set()
-    header = []
+    header = previous = []
     for line in document.splitlines():
         if "|" not in line:
-            header = []
+            header = previous = []
             continue
-        cells = [cell.strip().strip("`*_").strip() for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
-        labels = [cell.casefold() for cell in cells]
-        if "check window" in labels or "id" in labels:
-            header = labels
+        row = line.strip().removeprefix("|").removesuffix("|")
+        cells = [cell.strip().strip("`*_").strip() for cell in re.split(r"(?<!\\)\|", row)]
+        if all(re.fullmatch(r":?-+:?", cell) for cell in cells):
+            header = [cell.casefold() for cell in previous]
+        previous = cells
         index = header.index("id") if "id" in header else 0
         if index >= len(cells) or not re.fullmatch(r"SC[0-9]+", cells[index]):
             continue
