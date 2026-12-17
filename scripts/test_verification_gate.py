@@ -235,6 +235,7 @@ F8-AC1 and F8-E1 remain out of scope. See SC8.
 | --- | --- | --- |
 | Pre-ship | **SC7** | official, local |
 | Post-launch | SC8 | analytics |
+| Post-launch | F6-E3 | resume |
 
 | Example | Related rule | Required channels |
 | --- | --- | --- |
@@ -246,7 +247,9 @@ mirror | SC7
 official, mirror | `F6-AC2`
 """)
         complete = {"SC7": ["local", "official", "mirror", "extra"],
-                    "F6-AC2": ["official", "mirror"], "F6-E3": ["official", "mirror"]}
+                    "F6-AC2": ["official", "mirror"], "F6-E3": ["official", "mirror", "resume"]}
+        self.prove({**complete, "F6-E3": ["official", "mirror"]})
+        self.check("BLOCKED", "resume")
         for key in complete:
             with self.subTest(key=key):
                 self.prove({**complete, key: ["official"]})
