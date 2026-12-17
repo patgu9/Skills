@@ -21,6 +21,20 @@ ID | Outcome
 --- | ---
 `SC3` | Meeting receives translated audio
 """
+INSTALL = """# Personal voice
+
+| ID | Check window | Desired outcome |
+| --- | --- | --- |
+| SC7 | Pre-ship | Install from official source, mirror or local directory |
+
+- **F6-AC2.** Online installation downloads the pinned pre-converted 2-stage Core ML archive
+- **F6-AC5.** Allow local import
+
+| Example | Related rule | Given | When | Then |
+| --- | --- | --- | --- | --- |
+| F6-E3: Staged online install activates cleanly | F6-AC2, F6-AC4 | valid archive | install | ready |
+| F6-E6: Local directory import valid vs tampered | F6-AC5 | folder | import | verify |
+"""
 
 
 def passed(ref):
@@ -67,6 +81,22 @@ class VerificationGateTests(unittest.TestCase):
     def git(self, *args, data=None):
         return subprocess.run(["git", *args], cwd=self.root, env=self.env, input=data,
                               capture_output=True, text=True, timeout=10, check=True).stdout.rstrip("\n")
+
+    def commit_contract(self, document):
+        self.contract.write_text(document)
+        self.git("commit", "-qam", "Update contract")
+        head = self.git("rev-parse", "HEAD")
+        diff = self.git("diff", self.pin["base"], head) + "\n"
+        self.pin.update(head=head, patch_id=self.git("patch-id", "--verbatim", data=diff).split()[0])
+        for record in (self.requirements, self.receipts):
+            record.update(self.pin)
+
+    def prove(self, criteria):
+        self.requirements["criteria"] = criteria
+        self.receipts["evidence"] = {
+            key: {channel: passed(f"{key}/{channel}#1") for channel in channels}
+            for key, channels in criteria.items()
+        }
 
     def check(self, verdict, *gaps, raw=None, cwd=None):
         data = dict(requirements=self.requirements, receipts=self.receipts)
@@ -135,6 +165,102 @@ class VerificationGateTests(unittest.TestCase):
             del self.requirements["criteria"][key]
             del self.receipts["evidence"][key]
             self.check("BLOCKED", key)
+
+    def test_local_import_cannot_replace_online_install(self):
+        self.commit_contract(INSTALL)
+        self.contract.write_text("# Local rewrite")
+        local = {"SC7": ["local"], "F6-AC5": ["local"], "F6-E6": ["local"]}
+        self.prove(local)
+        self.check("BLOCKED", "F6-AC2", "F6-E3")
+        self.prove(dict(local, **{"F6-AC2": ["official"]}))
+        self.check("BLOCKED", "F6-E3")
+        self.prove(dict(local, **{"F6-AC2": ["official"], "F6-E3": ["official"]}))
+        self.check("PASS")
+
+    def test_phase_maps_all_declarations_but_requires_only_current_proof(self):
+        self.commit_contract(INSTALL + """
+ID | Required channels
+--- | ---
+F6-E3 | official, mirror
+""")
+        phases = {"SC7": "P1", "F6-AC5": "P1", "F6-E6": "P1"}
+        self.requirements.update(scope="phase", phase="P1", phases=phases, source="plan.md")
+        self.receipts.update(scope="phase", phase="P1")
+        self.prove({key: ["local"] for key in phases})
+        self.check("BLOCKED", "F6-AC2", "F6-E3")
+        phases.update({"F6-AC2": "P2", "F6-E3": "P2"})
+        self.check("PASS")
+        self.requirements["phase"] = self.receipts["phase"] = "P2"
+        self.prove({"F6-AC2": ["official"]})
+        self.check("BLOCKED", "F6-E3")
+        self.prove({"F6-AC2": ["official"], "F6-E3": ["official"]})
+        self.check("BLOCKED", "mirror")
+        self.prove({"F6-AC2": ["official"], "F6-E3": ["official", "mirror"]})
+        self.check("PASS")
+
+    def test_inline_example_and_rule_without_success_table(self):
+        self.commit_contract("""- **F3-AC1.** Retry within 60 seconds.
+- **F3-E2 (F3-AC1, F3-AC2): Expired retry key.**
+  - **Given** an expired key
+  - **When** the caller retries
+  - **Then** reject the request
+""")
+        self.prove({"F3-AC1": ["CLI"]})
+        self.check("BLOCKED", "F3-E2")
+        self.prove({"F3-AC1": ["CLI"], "F3-E2": ["CLI"]})
+        self.check("PASS")
+
+    def test_prose_references_and_fenced_declarations_are_not_checks(self):
+        self.commit_contract(DESIGN + """
+F8-AC1 and F8-E1 remain out of scope. See SC8.
+- See **F8-AC2.** and F8-E2 for historical behavior.
+
+````md
+```
+| ID | Required channels |
+| --- | --- |
+| SC8 | |
+- **F8-AC3.** Example only
+````
+~~~markdown
+| Example | Related rule |
+| --- | --- |
+| F8-E3: Ignore | F8-AC3 |
+~~~
+""")
+        self.check("PASS")
+
+    def test_required_channels_inline_and_separate_are_additive(self):
+        self.commit_contract("""| Check window | ID | Required channels |
+| --- | --- | --- |
+| Pre-ship | **SC7** | official, local |
+| Post-launch | SC8 | analytics |
+
+| Example | Related rule | Required channels |
+| --- | --- | --- |
+| F6-E3: Online | F6-AC2 | official, mirror |
+
+Required channels | ID
+--- | ---
+mirror | SC7
+official, mirror | `F6-AC2`
+""")
+        complete = {"SC7": ["local", "official", "mirror", "extra"],
+                    "F6-AC2": ["official", "mirror"], "F6-E3": ["official", "mirror"]}
+        for key in complete:
+            with self.subTest(key=key):
+                self.prove({**complete, key: ["official"]})
+                self.check("BLOCKED", key, "mirror")
+        self.prove(complete)
+        self.check("PASS")
+
+    def test_malformed_contract_channels_block_even_with_complete_evidence(self):
+        self.prove({"SC7": ["local", "mirror"]})
+        for cell in ("", " |", " local, |", " ,local |", " local,,mirror |",
+                     " local, local |", " TBD |"):
+            with self.subTest(cell=cell):
+                self.commit_contract(f"| ID | Required channels |\n| --- | --- |\n| SC7 |{cell}\n")
+                self.check("BLOCKED", "SC7")
 
     def test_sc_cells_are_not_headers_or_removed_by_empty_columns(self):
         self.contract.write_text(DESIGN + """
