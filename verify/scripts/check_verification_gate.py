@@ -74,11 +74,8 @@ def contract_lines(document):
             yield line
 
 
-FEATURE_ID = r"F[0-9]+-(?:AC|E)[0-9]+"
-BULLET = re.compile(
-    rf"\s*[-+*]\s+[`*_]*({FEATURE_ID})[`*_]*"
-    r"(?:\s+\(F[0-9]+-AC[0-9]+(?:,\s*F[0-9]+-AC[0-9]+)*\))?[.:](?=[`*_\s]|$)"
-)
+FEATURE_ID = r"[`*_]*(F[0-9]+-(?:AC|E)[0-9]+)[`*_]*(?:[.:：。][`*_]*)?(?=\s|$)"
+BULLET = re.compile(r"\s*[-+*]\s+" + FEATURE_ID)
 
 
 def table_ids(header, cells):
@@ -89,7 +86,7 @@ def table_ids(header, cells):
     for index in columns or [0]:
         if index >= len(cells):
             continue
-        feature = re.match(rf"({FEATURE_ID})[`*_]*(?:[.:](?=\s|$)|$)", cells[index])
+        feature = re.match(FEATURE_ID, cells[index])
         if feature:
             yield feature[1]
 
