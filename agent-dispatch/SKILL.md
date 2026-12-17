@@ -149,7 +149,7 @@ Apply this check to **every feature production or test writer**, including prere
 1. **Track scope in the main thread.** Start a new feature at revision 1. On resume, recover the last revision and decisions from the prior record. Increment immediately when a directive or finding changes behavior, defaults, data sources, permissions, external contracts, data models or module boundaries. Stop affected work, cancel obsolete runs and invalidate earlier evidence, even if the owner stays the same. Reject stale results before integration. Repeat [feature Gates 1–3](../pangu/playbooks/feature.md#gate-1-product-contract) for the new revision. A same-scope retry can retain the revision and design. Refresh the checkpoint at phase changes. Each of the four sections must carry the revision at which it was assessed.
 2. **Before dispatch**, publish the [settled architecture handoff](../architect/SKILL.md#present-the-settled-architecture) in the main thread. Cite that message in `architecture.handoff` and only then set `architecture.published` to `true`. Compare the latest request and contracts with the [product decision](../product-design/SKILL.md#when-to-run-and-status-values), [arena decision](../arena/SKILL.md#when-to-run-and-exemptions), handoff and [checkpoint](#throughput-checkpoint). Pin the starting commit and run the [checker](scripts/check_design_gate.py) at that commit. After Worker Rules, pass the absolute checker path, record, dispatch receipt and all attempt parameters. Keep secrets out of the record.
 3. **Before the first edit**, the worker compares the brief with the published decisions and runs the pre-edit check in its own checkout. Return the pre-edit receipt with the result. If a new user-visible choice emerges, follow the [worker stop rule](../pangu/worker.md#before-feature-edits). Review its impact, source and validation against the contract and [decision log](../decision-log/SKILL.md). Refresh affected gates and issue a new attempt before work resumes.
-4. **Before integration**, run the integration check in the worker checkout against the original parameters and current design. Compare `worker_head` with the exact result under review. Audit thread and tool history for the actual order of publication, dispatch check, dispatch, pre-edit check and first write. Check the diff against that scope. Receipts cannot prove timing, authorship, publication or completeness, or intercept T3 calls.
+4. **Before integration**, obtain the [TDD receipt](#tdd-receipt) and run the integration check in the worker checkout against the original parameters and current design. Compare `worker_head` with the exact result under review. Audit thread and tool history for the actual order of publication, dispatch check, dispatch, pre-edit check and first write. Check the diff against that scope. Receipts cannot prove timing, authorship, publication or completeness, or intercept T3 calls.
 5. **Fail closed.** Missing, inconsistent or stale evidence, an unavailable checker or any nonzero exit blocks dispatch, edits and integration. Report `BLOCKED` with the missing prerequisite. Correct the source decision before retrying.
 
 Set `SKILLS` to the absolute directory containing `agent-dispatch` in the main checkout. Run from the target repo root. Worktrees can exclude ignored skills. Use `--example RUN`, `--example REUSE` or `--example EXEMPT` alone to print a revision 1 JSON template. Replace sample evidence and commit references. A plain check reads JSON on stdin and prints `PASS` or `BLOCKED` with the reason. It issues no receipt. This plain example covers an internal feature.
@@ -186,6 +186,16 @@ JSON
 
 For `RUN` or `REUSE`, supply `revision`, `status`, `contract` (repo-relative `doc/<slug>/product-design.md`) and `commit` (full SHA). For `REUSE` also require `"contract_change": false` and cite covering IDs in the handoff. For legacy reuse without a status line, include `legacy_approval` with the prior approval reference. Use `--mode unattended` only for an active unattended session. For `arena` use `{"revision":1,"status":"RAN","evidence":"<chosen base and synthesis reference>"}` or the current revision, exact exemption, actual trigger assessment and evidence. For an earlier competition, set `arena.covers_revision` to the current integer revision only if the decision still covers it. The alias `settled_revision` remains valid. If both appear, both must equal the current revision. Never copy a new revision number onto an obsolete design.
 
+**Phase approval.** For a phased contract, replace inline decisions such as `- Phase: Voice IA [Agreed], Installer [Draft]` with one exact row per phase in the committed contract. Retain the global status.
+
+```text
+- Status: Agreed
+- Phase status: P1 = Agreed
+- Phase status: P2 = Draft
+```
+
+Use unique IDs `P1`, `P2`, … (positive decimal, no leading zeros). Set `"phase":"P1"` inside `product_design` for this attempt. The selected row and global approval must both permit work. `Agreed` permits either mode. `Assumed (unattended)` requires unattended mode. `Draft` blocks work. Without phase decisions the existing global rules apply. The checker recognizes inline Draft or Assumed on a `- Phase:` line. Review free text and match the selected ID to the actual scope and plan. Refresh the contract SHA and design after migration.
+
 **Receipts for one attempt.** Use the main thread's current revision and mode, a stable task ID and a fresh attempt ID for each dispatch, including retries and resumes. Pin `start` with `git rev-parse HEAD` before dispatch. Pass this full SHA unchanged to the worker and reviewer. Use a separate private directory `proof` outside the repo per attempt. Transfer files intact if the directory is not shared. Set these variables and the same arguments in each checkout. Run only the command for the current stage and stop on error.
 
 ```sh
@@ -201,10 +211,41 @@ python3 "$gate" "$@" --stage pre-edit --dispatch-receipt "$proof/dispatch.json" 
 
 # Main thread in the worker checkout at the result commit
 python3 "$gate" "$@" --stage integration --dispatch-receipt "$proof/dispatch.json" \
-  --pre-edit-receipt "$proof/pre-edit.json" < "$proof/design.json" > "$proof/integration.json"
+  --pre-edit-receipt "$proof/pre-edit.json" --tdd-receipt "$proof/tdd.json" \
+  < "$proof/design.json" > "$proof/integration.json"
 ```
 
 Each successful stage emits one JSON line with `status`, `role`, `task`, `attempt`, `revision`, `mode`, `start_sha` and `design_sha256` (SHA-256 of the entire record serialized with Python's `json.dumps(record, sort_keys=True, separators=(",", ":"))` and UTF-8). Pre-edit checks the dispatch receipt. Integration requires both matching roles, verifies the start commit is in the actual worker HEAD history and adds `worker_head`. Preserve each attempt's receipts for [verification](../verify/SKILL.md).
+
+### TDD receipt
+
+Before dispatch, choose the [TDD proof by change type](../tdd/SKILL.md#proof-by-change-type). Feature implementations use `red-green` by default, including slices with initial scaffolding. For an exception, set the top-level design field `tdd_kind` before dispatch and record the explicit assignment or override in the kickoff. The design digest pins this choice.
+
+The worker supplies `tdd.json` for integration only. Use these exact fields. Replace the example values with the actual attempt IDs, full lowercase Git hashes, commands, exit codes and output paths.
+
+```json
+{
+  "task": "importer", "attempt": "a1", "kind": "red-green",
+  "start_sha": "<pinned start>", "worker_head": "<result HEAD>",
+  "red": {"sha": "<Red commit>", "command": "python3 -m unittest test_importer", "exit_code": 1, "evidence": "red.log"},
+  "green": {"sha": "<Green commit>", "command": "python3 -m unittest test_importer", "exit_code": 0, "evidence": "green.log"}
+}
+```
+
+Both commits must change their parent's tree, have one parent and lie in `start_sha..worker_head`. Red must be a strict ancestor of Green. Later green refactors are allowed. For an independent Red worker, start the implementation attempt at the pre-Red base, run pre-edit, then fast-forward to the reviewed Red commit and reproduce the failure before Green. Retain both attempts.
+
+Each exception keeps `task`, `attempt`, `start_sha`, `worker_head`, sets `kind` to the pinned value, adds `"kickoff":"kickoff.txt"` and includes only the proof objects below. Use the same four fields as above for each object. The result commit must be nonempty with one parent.
+
+| Kind | Scope | Proof objects |
+| --- | --- | --- |
+| `red-only` | Independent failing tests only | `red` at worker HEAD |
+| `scaffold-only` | Prerequisite scaffolding only | `green` at worker HEAD |
+| `code-hygiene` | Authorized deletions only | `green` at worker HEAD |
+| `static-check` | Diagnostic fix with unchanged behavior | `red` at start, `green` at worker HEAD |
+| `verify-infra-test` | Mode 2 helper or driver | `red` at start, `green` at worker HEAD |
+| `verify-infra-live` | Mode 1 helper or driver | `doctor` and feature drive `green` at worker HEAD |
+
+Use integer exit codes 1–255 for Red and 0 for Green and Doctor. Each `evidence` and `kickoff` must reference a separate nonblank local file, absolute or relative to `tdd.json`. Save actual redacted command output. The checker verifies file presence and Git order. Review the kickoff, every diff and the logs for correct scope, test coverage, the intended failure and subsequent success. It cannot authenticate files, classify edits or rerun commands. Retain all logs alongside the receipts.
 
 ## Parallel fan-out and aggregation
 

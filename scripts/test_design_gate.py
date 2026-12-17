@@ -109,7 +109,7 @@ class DesignGateTests(unittest.TestCase):
         if stage != "dispatch":
             args.extend(["--dispatch-receipt", "dispatch.json"])
         if stage == "integration":
-            args.extend(["--pre-edit-receipt", "pre-edit.json"])
+            args.extend(["--pre-edit-receipt", "pre-edit.json", "--tdd-receipt", "tdd.json"])
         return args
 
     def issue(self, role):
@@ -117,6 +117,137 @@ class DesignGateTests(unittest.TestCase):
         self.assertEqual(len(output.splitlines()), 1)
         (self.root / f"{role}.json").write_text(output)
         return json.loads(output)
+
+    def commit_file(self, name, content):
+        (self.root / name).write_text(content)
+        self.git("add", name)
+        self.git("commit", "-qm", name)
+        return self.git("rev-parse", "HEAD")
+
+    def start_worker(self, kind=None):
+        self.record["architecture"]["published"] = True
+        if kind:
+            self.record["tdd_kind"] = kind
+        self.issue("dispatch")
+        self.issue("pre-edit")
+
+    def save_tdd(self, receipt):
+        (self.root / "tdd.json").write_text(json.dumps(receipt))
+
+    def cycle(self, combined=False):
+        start = self.git("rev-parse", "HEAD")
+        test = "import voice\nassert voice.allowed('en')\n"
+        if combined:
+            (self.root / "test_voice.py").write_text(test)
+            self.git("add", "test_voice.py")
+        else:
+            red = self.commit_file("test_voice.py", test)
+        green = self.commit_file("voice.py", "def allowed(lang): return lang == 'en'\n")
+        (self.root / "red.log").write_text("AssertionError: False is not true")
+        (self.root / "green.log").write_text("1 passed")
+        receipt = dict(task="voice", attempt="a1", start_sha=start, worker_head=green,
+                       kind="red-green",
+                       red=dict(sha=green if combined else red, command="pytest", exit_code=1,
+                                evidence="red.log"),
+                       green=dict(sha=green, command="pytest", exit_code=0, evidence="green.log"))
+        self.save_tdd(receipt)
+        return receipt
+
+    def test_combined_test_and_implementation_cannot_integrate(self):
+        # Sonlo c454ecf and 381dd1e each shipped both in one commit.
+        self.start_worker()
+        self.cycle(combined=True)
+        args = self.receipt_args("integration")
+        with self.subTest(proof="omitted"):
+            self.invoke(False, *args[:-2])
+        with self.subTest(proof="same commit"):
+            self.invoke(False, *args)
+
+    def test_tdd_binds_attempt_and_command_evidence(self):
+        self.start_worker()
+        receipt = self.cycle()
+        args = self.receipt_args("integration")
+        self.invoke(True, *args)
+        (self.root / "tdd.json").write_text("{")
+        self.invoke(False, *args)
+        self.invoke(False, *self.receipt_args("dispatch", receipt["worker_head"]),
+                    "--tdd-receipt", "tdd.json")
+        (self.root / "blank.log").write_text("  ")
+        for bad in (None, [], {}, dict(receipt, kind="skip"), dict(receipt, kind="scaffold-only",
+                    kickoff="green.log"), dict(receipt, task="other"), dict(receipt, attempt="a2"),
+                    dict(receipt, start_sha=receipt["red"]["sha"]),
+                    dict(receipt, worker_head=receipt["red"]["sha"])):
+            with self.subTest(bad=bad):
+                self.save_tdd(bad)
+                self.invoke(False, *args)
+        for stage in ("red", "green"):
+            for change in (dict(exit_code=0 if stage == "red" else 1), dict(exit_code=False),
+                           dict(command="TBD"), dict(evidence="PASS"), dict(evidence="blank.log"),
+                           dict(evidence="."), dict(evidence="green.log" if stage == "red" else "red.log")):
+                with self.subTest(stage=stage, change=change):
+                    self.save_tdd({**receipt, stage: {**receipt[stage], **change}})
+                    self.invoke(False, *args)
+            for key in receipt[stage]:
+                with self.subTest(stage=stage, missing=key):
+                    self.save_tdd({**receipt, stage: {k: v for k, v in receipt[stage].items() if k != key}})
+                    self.invoke(False, *args)
+        self.save_tdd(receipt)
+        (self.root / "red.log").unlink()
+        self.invoke(False, *args)
+
+    def test_tdd_needs_ordered_nonempty_commits_inside_attempt(self):
+        self.start_worker()
+        receipt = self.cycle()
+        args = self.receipt_args("integration")
+        self.git("commit", "--allow-empty", "-qm", "No patch")
+        empty = self.git("rev-parse", "HEAD")
+        receipt["worker_head"] = self.commit_file("notes", "After Green")
+        self.save_tdd(receipt)
+        self.invoke(True, *args)
+        side = self.git("commit-tree", "HEAD^{tree}", "-p", receipt["start_sha"], "-m", "Side")
+        self.save_tdd(dict(receipt, red=dict(receipt["red"], sha=receipt["green"]["sha"]),
+                           green=dict(receipt["green"], sha=receipt["red"]["sha"])))
+        self.invoke(False, *args)
+        for stage in ("red", "green"):
+            for sha in (receipt["start_sha"], receipt[stage]["sha"][:12], "HEAD", empty, side,
+                        self.git("rev-parse", "HEAD^{tree}")):
+                with self.subTest(stage=stage, sha=sha):
+                    self.save_tdd({**receipt, stage: dict(receipt[stage], sha=sha)})
+                    self.invoke(False, *args)
+
+    def test_tdd_overrides_are_pinned_before_dispatch(self):
+        self.record["tdd_kind"] = "skip"
+        self.check_gate(False)
+        for kind in ("scaffold-only", "red-only", "code-hygiene", "verify-infra-live",
+                     "verify-infra-test", "static-check"):
+            with self.subTest(kind=kind):
+                start = self.git("rev-parse", "HEAD")
+                self.record["product_design"]["commit"] = start
+                self.start_worker(kind)
+                head = self.commit_file("change", kind)
+                (self.root / "kickoff.txt").write_text("Assigned " + kind)
+                (self.root / "check.log").write_text("Command output")
+                (self.root / "before.log").write_text("Diagnostic or Doctor output")
+                proof = dict(sha=head, command="check", exit_code=0, evidence="check.log")
+                receipt = dict(task="voice", attempt="a1", start_sha=start, worker_head=head,
+                               kind=kind, kickoff="kickoff.txt")
+                if kind == "red-only":
+                    receipt["red"] = dict(proof, exit_code=1)
+                else:
+                    receipt["green"] = proof
+                if kind in ("verify-infra-test", "static-check"):
+                    receipt["red"] = dict(proof, sha=start, exit_code=1, evidence="before.log")
+                if kind == "verify-infra-live":
+                    receipt["doctor"] = dict(proof, evidence="before.log", command="Doctor")
+                args = self.receipt_args("integration")
+                self.save_tdd(receipt)
+                self.invoke(True, *args)
+                for key in ("kickoff", "red", "green", "doctor"):
+                    if key in receipt:
+                        self.save_tdd({k: v for k, v in receipt.items() if k != key})
+                        self.invoke(False, *args)
+                self.save_tdd(dict(receipt, kickoff="missing.log"))
+                self.invoke(False, *args)
 
     def test_receipts_bind_design_and_actual_worker_history(self):
         self.record["architecture"]["published"] = True
@@ -128,7 +259,7 @@ class DesignGateTests(unittest.TestCase):
         self.assertEqual(self.issue("dispatch"), dict(expected, role="dispatch"))
         self.record = dict(reversed(list(self.record.items())))
         self.assertEqual(self.issue("pre-edit"), dict(expected, role="pre-edit"))
-        self.git("commit", "--allow-empty", "-qm", "Worker implementation")
+        self.cycle()
         head = self.git("rev-parse", "HEAD")
         result = self.invoke(True, *self.receipt_args("integration"))
         self.assertEqual(json.loads(result), dict(expected, role="integration", worker_head=head))
@@ -160,8 +291,16 @@ class DesignGateTests(unittest.TestCase):
         dispatch = self.issue("dispatch")
         self.invoke(False, *integrate)
         worker = self.issue("pre-edit")
+        mismatches = dict(status="BLOCKED", task="labels", attempt="a2", revision=1,
+                          mode="unattended", start_sha="a"*40, design_sha256="b"*64)
+        for key, value in mismatches.items():
+            (self.root / "dispatch.json").write_text(json.dumps({**dispatch, key: value}))
+            self.invoke(False, *pre)
+        (self.root / "dispatch.json").write_text(json.dumps(dispatch))
+        self.invoke(True, *pre)
+        self.cycle()
         self.invoke(True, *integrate)
-        for index in (-4, -2):
+        for index in (-6, -4, -2):
             args = integrate.copy()
             del args[index:len(args)+index+2]
             self.invoke(False, *args)
@@ -170,13 +309,10 @@ class DesignGateTests(unittest.TestCase):
             for bad in ("{", "null", "{}", json.dumps(worker if receipt is dispatch else dispatch)):
                 path.write_text(bad)
                 self.invoke(False, *integrate)
-            for key, value in dict(status="BLOCKED", task="labels", attempt="a2", revision=1,
-                                   mode="unattended", start_sha="a"*40, design_sha256="b"*64).items():
+            for key, value in mismatches.items():
                 with self.subTest(role=receipt["role"], key=key):
                     path.write_text(json.dumps({**receipt, key: value}))
                     self.invoke(False, *integrate)
-                    if receipt is dispatch:
-                        self.invoke(False, *pre)
             path.write_text(json.dumps(receipt))
         self.invoke(False, *integrate, "--mode", "unattended")
         self.record["architecture"]["defaults"] = "New uncalibrated threshold"
@@ -189,13 +325,57 @@ class DesignGateTests(unittest.TestCase):
         self.record["architecture"]["published"] = True
         args = self.receipt_args("dispatch", start)
         dispatch = json.loads(self.invoke(True, *args))
+        receipt = self.cycle()
         unrelated = self.git("commit-tree", "HEAD^{tree}", "-m", "Other root")
         for ref in (unrelated, "HEAD", start[:12], self.git("rev-parse", "HEAD^{tree}"), start):
             with self.subTest(ref=ref):
                 for role in ("dispatch", "pre-edit"):
                     path = self.root / (role + ".json")
                     path.write_text(json.dumps(dict(dispatch, role=role, start_sha=ref)))
+                self.save_tdd(dict(receipt, start_sha=ref))
                 self.invoke(ref == start, *self.receipt_args("integration", ref))
+
+    def test_sonlo_legacy_phase_declaration_cannot_approve_draft(self):
+        # doc/personal-voice/product-design.md at Sonlo 9fea66a.
+        legacy = ("- Phase: Voice IA & X-VC Installer (Phase 1 of 2: Voice IA [Agreed]; "
+                  "Phase 2 of 2: Built-in X-VC Installer [Draft, pending Core ML / MLX prototype])")
+        product = self.record["product_design"]
+        product["commit"] = self.commit_contract("- Status: Agreed\n" + legacy)
+        self.check_gate(False)
+        product.update(phase="P2", status="REUSE", contract_change=False, legacy_approval="Prior approval")
+        self.check_gate(False, "--mode", "unattended")
+        product["commit"] = self.commit_contract(legacy)
+        self.check_gate(False)
+
+    def test_only_selected_approved_phase_passes(self):
+        product = self.record["product_design"]
+        rows = ("- Status: Agreed\n- Phase status: P1 = Agreed\n- Phase status: P2 = Draft"
+                "\n- Phase status: P3 = Assumed (unattended)")
+        product["commit"] = self.commit_contract(rows)
+        self.check_gate(False)
+        for phase in ("P2", "P3", "P4", "p1", " P1", ["P1"], None):
+            with self.subTest(phase=phase):
+                product["phase"] = phase
+                self.check_gate(False)
+        product["phase"] = "P1"
+        self.check_gate(True)
+        self.check_gate(False, raw=json.dumps(self.record).replace('"phase": "P1"', '"phase":"P2","phase":"P1"'))
+        product.update(status="REUSE", contract_change=False, phase="P2")
+        self.check_gate(False, "--mode", "unattended")
+        product["phase"] = "P3"
+        self.check_gate(True, "--mode", "unattended")
+        product["commit"] = self.commit_contract(rows.replace("Status: Agreed", "Status: Draft"))
+        self.check_gate(False, "--mode", "unattended")
+
+    def test_malformed_or_duplicate_phase_rows_block_even_an_approved_selection(self):
+        product = self.record["product_design"]
+        product["phase"] = "P1"
+        for row in ("- Phase status: P1 = Draft", "- Phase status: P1 = Agreed",
+                    "- Phase status: P2 = Maybe", "- Phase status: = Agreed",
+                    " - Phase status: P2 = Draft", "- Phase status: P2 Draft"):
+            with self.subTest(row=row):
+                product["commit"] = self.commit_contract("- Status: Agreed\n- Phase status: P1 = Agreed\n" + row)
+                self.check_gate(False)
 
     def test_committed_design(self):
         self.check_gate(True, "--mode", "interactive")
