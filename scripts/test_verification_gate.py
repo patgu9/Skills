@@ -133,6 +133,7 @@ class VerificationGateTests(unittest.TestCase):
         self.git("config", "diff.local.textconv", "false")
         (self.root / ".git/info/attributes").write_text("*.md diff=local\n")
         self.env["GIT_EXTERNAL_DIFF"] = "false"
+        (self.root / ".git/info/grafts").write_text(self.pin["head"] + "\n")
         receipt = self.check("PASS", cwd=self.contract.parent)
         evidence = dict(authority="publish", target="target", verification=receipt, open_decisions=[])
         run = subprocess.run([sys.executable, str(SHIP), "publish"], cwd=self.root,
@@ -242,6 +243,23 @@ F8-AC1 and F8-E1 remain out of scope. See SC8.
 | F8-E3: Ignore | F8-AC3 |
 ~~~
 """)
+        self.check("PASS")
+
+    def test_list_fences_cannot_hide_later_requirements(self):
+        self.commit_contract(DESIGN + """
+1. ```text
+   Example only
+   ```
+
+| ID | Required channels |
+| --- | --- |
+| SC4 | CLI |
+| F1-E1 | CLI |
+| SC1 | Mirror |
+""")
+        self.check("BLOCKED", "SC4", "F1-E1", "Mirror")
+        self.prove({**self.requirements["criteria"], "SC1": ["Replay", "Live", "Mirror"],
+                    "SC4": ["CLI"], "F1-E1": ["CLI"]})
         self.check("PASS")
 
     def test_required_channels_inline_and_separate_are_additive(self):

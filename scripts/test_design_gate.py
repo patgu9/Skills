@@ -218,6 +218,18 @@ class DesignGateTests(unittest.TestCase):
                     self.save_tdd({**receipt, stage: dict(receipt[stage], sha=sha)})
                     self.invoke(False, *args)
 
+    def test_local_graft_cannot_insert_unrelated_red(self):
+        self.start_worker()
+        receipt = self.cycle()
+        side = self.git("commit-tree", receipt["red"]["sha"] + "^{tree}",
+                        "-p", receipt["start_sha"], "-m", "Unrelated")
+        receipt["red"]["sha"] = side
+        self.save_tdd(receipt)
+        args = self.receipt_args("integration")
+        self.invoke(False, *args)
+        (self.root / ".git/info/grafts").write_text(f"{receipt['worker_head']} {side}\n")
+        self.invoke(False, *args)
+
     def test_tdd_overrides_are_pinned_before_dispatch(self):
         self.record["tdd_kind"] = "skip"
         self.check_gate(False)
