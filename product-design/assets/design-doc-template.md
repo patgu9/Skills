@@ -2,13 +2,14 @@
 
 <!-- Set Status to Draft, Agreed, or Assumed (unattended).
      Set Mode to Startup or Builder, and Date to YYYY-MM-DD.
-     For a multi-phase design, set Phase to "Stage k of N". Omit the Phase line for a single-phase design.
+     For multiple phases, repeat Phase status once per phase as in product-design/SKILL.md.
+     Omit the Phase status line for a single phase.
      Remove all HTML comments and unused optional fields before saving. -->
 
 - Status: {{ status }}
 - Mode: {{ mode }}
 - Date: {{ date }}
-- Phase: {{ phase }}
+- Phase status: {{ phase_id }} = {{ phase_status }}
 
 ## Glossary
 
@@ -67,6 +68,7 @@
 
 ### Success criteria
 
+<!-- For distinct verification paths, add the Required channels column or separate ID table from the Verify manifest. -->
 <!-- Set Check window to Pre-ship (verifiable before merge: demos, task checks, instrumentation hooks,
      or local latency or error guardrails) or Post-launch (measured after release over a live window).
      In Startup mode, specify numerator, denominator, baseline, target, units, population, window, method,
