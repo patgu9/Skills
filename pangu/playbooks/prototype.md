@@ -24,13 +24,15 @@ Forbid edits to tracked files. Build 2 or 3 competing variants in disjoint `.tmp
 
 Observe every variant on the real channel and collect raw evidence:
 
+- For complex UI, run the [first-use and recovery tasks](../../product-design/SKILL.md#2-clarify-before-guessing) from the same starting state. Record where users look, what they change and what takes effect now and after restart. Layout checks alone cannot settle the flow.
+- For runtime choices, compare [delivery burden](../../product-design/SKILL.md#3-compare-three-approaches-and-confirm-direction), output quality, download and installed size, and latency at the target concurrency on the same inputs and hardware. Record versions, configuration, inputs, commands and raw results so others can repeat the run. Test the exact proposed build, including any hybrid. Component timings cannot prove the combined result.
 - Use T3 `preview_*` tools for screenshots when browser work is requested.
 - Use `html_preview` then `html_render` for visual layout comparisons.
 - Record raw timings and logs for runtime or script checks.
 
 ## Report and route by caller
 
-Present every variant's `.tmp/` path, observed evidence and tradeoffs, one recommended direction, and explicit outcome (`settled`, `inconclusive`, or `no executable fork`). State plainly that `.tmp/` code is throwaway and never copy it into production.
+Present each variant's `.tmp/` path, evidence and tradeoffs. Report `settled` with a recommendation only when the evidence resolves the decision. Otherwise report `inconclusive` with the missing proof or `no executable fork`. Never copy throwaway code into production.
 
 | Caller | When `settled` | When `inconclusive` or `no executable fork` |
 | --- | --- | --- |
