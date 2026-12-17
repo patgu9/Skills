@@ -21,7 +21,7 @@ def unique_object(pairs):
 def git(*args, data=None):
     return subprocess.run(
         ["git", "--no-replace-objects", *args], input=data, capture_output=True,
-        env=dict(os.environ, GIT_NO_LAZY_FETCH="1"), check=True, timeout=30,
+        env=dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_GRAFT_FILE=os.devnull), check=True, timeout=30,
     ).stdout
 
 

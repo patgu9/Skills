@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -66,7 +67,7 @@ def check_revision(record, key, revision, prefix=""):
 
 def git(problem, *args):
     result = subprocess.run(["git", "--no-replace-objects", "--literal-pathspecs", *args],
-                            capture_output=True, timeout=10)
+                            env=dict(os.environ, GIT_GRAFT_FILE=os.devnull), capture_output=True, timeout=10)
     if result.returncode:
         raise ValueError(problem)
     return result.stdout.decode("utf-8")

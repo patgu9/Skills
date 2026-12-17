@@ -34,7 +34,7 @@ def mapping(value):
 
 def git(*args, data=None):
     run = subprocess.run(["git", "--no-replace-objects", *args], input=data, capture_output=True,
-                         env=dict(os.environ, GIT_NO_LAZY_FETCH="1"), timeout=30)
+                         env=dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_GRAFT_FILE=os.devnull), timeout=30)
     if run.returncode:
         raise ValueError(f"git {args[0]} failed")
     return run.stdout
@@ -66,7 +66,7 @@ def contract_lines(document):
             if re.fullmatch(rf"\s*{fence[0]}{{{len(fence)},}}\s*", line):
                 fence = None
             continue
-        opening = re.match(r"\s*(`{3,}|~{3,})", line)
+        opening = re.match(r"\s*(?:(?:[-+*]|[0-9]{1,9}[.)])\s+)*(`{3,}|~{3,})", line)
         if opening:
             fence = opening[1]
             yield ""
