@@ -121,8 +121,8 @@ def contract_requirements(head, path):
         if "check window" in header:
             column = header.index("check window")
             if column < len(cells) and cells[column].casefold() == "post-launch":
-                post_launch.update(keys)
-                continue
+                post_launch.update(key for key in keys if key.startswith("SC"))
+                keys = [key for key in keys if not key.startswith("SC")]
         for key in keys:
             if set(header) != {"id", "required channels"}:
                 required.setdefault(key, set())
