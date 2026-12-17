@@ -7,7 +7,7 @@ For a batch, save the task record at pause and apply [Batch coordination](../../
 ## Resume prior work
 
 1. **Read the prior record.** Read linked T3 threads via `t3_thread_read` (or run [recall](../../recall/SKILL.md) for multi-thread work). Inspect `git status`, `git log`, `git diff`, and any active decision log (`decisions.tsv` or `.audit/<slug>.tsv`). Delegate long transcript review under [agent-dispatch](../../agent-dispatch/SKILL.md).
-2. **Set the resume point.** Use the prior record to locate evidence, diff completed work against remaining scope, and name the exact resume point without re-running verified work.
+2. **Set the resume point.** Compare completed work with remaining scope. For each phase, reconcile the saved decision, evidence and next gate with the [committed phase status](../../product-design/SKILL.md#save-gate-and-hand-off). Resume each track at its own gate without repeating verified work.
 3. **Verify inherited claims.** Check every inherited claim against real files, tests, or commits rather than trusting self-reports.
 4. **Pick one verdict and route:**
    - **Continue execution.** Resume remaining steps in the matching playbook. For feature work, recover the latest scope revision and run the [feature design check](../../agent-dispatch/SKILL.md#feature-design-check) before continuing edits.
@@ -28,5 +28,7 @@ Pause only on explicit user request (never during an active "keep going" or "do 
 ## Write the pause checkpoint and report
 
 Write a short checkpoint (or point to `decisions.tsv` or `.audit/<slug>.tsv`) with five fields: **Intent**, **Progress**, **Verified items**, **Files** (changed paths and branch), and **First resume action** (exact next command or edit).
+
+Under **Progress**, give each feature or experiment its own line with phase, status, decision, evidence reference and next gate. Flag dependencies between phases.
 
 Report where you stopped, what is on disk versus in context, commits made, clean-tree status, and first resume action. Note this is a pause, not a final report.
