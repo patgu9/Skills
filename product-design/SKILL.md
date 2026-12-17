@@ -95,14 +95,15 @@ Follow [Task branch isolation](../pangu/SKILL.md#task-branch-isolation) before w
 
 Do not run a cross-vendor document audit on `product-design.md`.
 
-Apply readiness, confirmation and routing per phase. In a mixed contract, map IDs to phases and record each decision on its own line, for example:
+Apply readiness, confirmation and routing per phase. In a mixed contract, map IDs to phases. Keep the overall status and record each phase decision on its own line.
 
 ```md
+- Status: Agreed
 - Phase status: P1 = Agreed
 - Phase status: P2 = Draft
 ```
 
-Set `product_design.phase` to the phase under review for the [feature design check](../agent-dispatch/SKILL.md#feature-design-check). Global `Agreed` alone cannot approve a phase. P1 may proceed while P2 runs a throwaway experiment if P1 can be built and verified independently. Hold dependent work. To promote P2, [update the contract](#update-an-existing-contract) with the evidence and decision.
+Set `product_design.phase` to the exact phase ID for the [feature design check](../agent-dispatch/SKILL.md#feature-design-check). Both statuses must allow work in the current session. Global `Agreed` alone cannot approve a phase. P1 may proceed while P2 runs a throwaway experiment if P1 can be built and verified independently. Hold dependent work. To promote P2, [update the contract](#update-an-existing-contract) with the evidence and decision.
 
 1. **Edit prose.** Clean with [technical-writing](../technical-writing/SKILL.md) and [unslop](../unslop/SKILL.md), keeping template headings, IDs, exact bounds, citations, `Inference:`, `TBD`, `Proposed default (TBD):`, and `Assumed default (TBD):` intact.
 2. **Run the readiness gate.**
