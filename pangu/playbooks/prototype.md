@@ -24,6 +24,7 @@ Forbid edits to tracked files. Build 2 or 3 competing variants in disjoint `.tmp
 
 Observe every variant on the real channel and collect raw evidence:
 
+- Parallel preparation is safe in disjoint paths. Reserve the machine for timed comparisons under [Batch coordination](../../agent-dispatch/SKILL.md#batch-coordination). Use the [benchmark checklist](../../benchmark-checklist/SKILL.md) and record intentional load separately from unrelated builds or tests.
 - For complex UI, run the [first-use and recovery tasks](../../product-design/SKILL.md#2-clarify-before-guessing) from the same starting state. Record where users look, what they change and what takes effect now and after restart. Layout checks alone cannot settle the flow.
 - For runtime choices, compare [delivery burden](../../product-design/SKILL.md#3-compare-three-approaches-and-confirm-direction), output quality, download and installed size, and latency at the target concurrency on the same inputs and hardware. Record versions, configuration, inputs, commands and raw results so others can repeat the run. Test the exact proposed build, including any hybrid. Component timings cannot prove the combined result.
 - Use T3 `preview_*` tools for screenshots when browser work is requested.
