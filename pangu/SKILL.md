@@ -41,6 +41,7 @@ Keep trunk (`main` or `master`) clean for every task that writes tracked files o
 
 ## Evidence, premises, and replies
 
+- **Preserve running apps.** Before launch, identify the running build and any active session. Reuse the requested build or start an isolated instance when safe. A launch request alone does not authorize stopping an existing instance. If replacement is necessary, confirm permission first and verify the launched path.
 - **Attack the premise.** After two failed fixes sharing one premise, write that premise in one sentence and test it directly before writing another fix.
 - **Back every claim.** Cite direct evidence for each factual claim, or label it `measured`, `inferred`, or `guess`.
 - **Own every check.** Never hand the human a check you can run yourself. Lead replies with what changes for the user.
