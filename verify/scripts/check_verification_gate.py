@@ -59,13 +59,54 @@ def identity(target):
     return dict(base=base, head=head, patch_id=patch[0].decode())
 
 
-def contract_ids(head, path):
+def contract_lines(document):
+    fence = None
+    for line in document.splitlines():
+        if fence:
+            if re.fullmatch(rf"\s*{fence[0]}{{{len(fence)},}}\s*", line):
+                fence = None
+            continue
+        opening = re.match(r"\s*(`{3,}|~{3,})", line)
+        if opening:
+            fence = opening[1]
+            yield ""
+        else:
+            yield line
+
+
+FEATURE_ID = r"F[0-9]+-(?:AC|E)[0-9]+"
+BULLET = re.compile(
+    rf"\s*[-+*]\s+[`*_]*({FEATURE_ID})[`*_]*"
+    r"(?:\s+\(F[0-9]+-AC[0-9]+(?:,\s*F[0-9]+-AC[0-9]+)*\))?[.:](?=[`*_\s]|$)"
+)
+
+
+def table_ids(header, cells):
+    columns = [header.index(name) for name in ("id", "rule", "example") if name in header]
+    for index in columns or [0]:
+        if index >= len(cells):
+            continue
+        cell = cells[index]
+        if re.fullmatch(r"SC[0-9]+", cell):
+            yield cell
+        else:
+            feature = re.match(rf"({FEATURE_ID})[`*_]*(?:[.:](?=\s|$)|$)", cell)
+            if feature:
+                yield feature[1]
+
+
+def contract_requirements(head, path):
     if not text(path) or not re.fullmatch(r"doc/[^/\\\x00\r\n]+/product-design\.md", path):
         raise ValueError("expected contract path doc/<slug>/product-design.md")
     document = git("show", f"{head}:{path}").decode()
-    required = set()
+    required = {}
     header = previous = []
-    for line in document.splitlines():
+    for line in contract_lines(document):
+        bullet = BULLET.match(line)
+        if bullet:
+            required.setdefault(bullet[1], set())
+            header = previous = []
+            continue
         if "|" not in line:
             header = previous = []
             continue
@@ -73,25 +114,32 @@ def contract_ids(head, path):
         cells = [cell.strip().strip("`*_").strip() for cell in re.split(r"(?<!\\)\|", row)]
         if all(re.fullmatch(r":?-+:?", cell) for cell in cells):
             header = [cell.casefold() for cell in previous]
-        previous = cells
-        index = header.index("id") if "id" in header else 0
-        if index >= len(cells) or not re.fullmatch(r"SC[0-9]+", cells[index]):
             continue
+        previous = cells
         if "check window" in header:
             column = header.index("check window")
             if column < len(cells) and cells[column].casefold() == "post-launch":
                 continue
-        required.add(cells[index])
+        for key in table_ids(header, cells):
+            channels = required.setdefault(key, set())
+            if "required channels" in header:
+                column = header.index("required channels")
+                value = cells[column] if column < len(cells) else ""
+                items = [item.strip().strip("`*_").strip() for item in value.split(",")]
+                if not names(items):
+                    raise ValueError(f"{path}: give {key} distinct, nonempty comma-separated Required channels")
+                channels.update(items)
     return required
 
 
 def coverage(req, pin, criteria, gaps):
     if "contract" in req:
-        ids = contract_ids(pin["head"], req["contract"])
+        required = contract_requirements(pin["head"], req["contract"])
     elif text(req.get("product_exemption")):
-        ids = set()
+        required = {}
     else:
         raise ValueError("missing contract or product_exemption")
+    ids = set(required)
     if not ids and not text(req.get("architecture")):
         gaps.append("missing architecture outcome source")
     if pin["scope"] == "phase":
@@ -106,8 +154,12 @@ def coverage(req, pin, criteria, gaps):
         ids = {key for key in phases if phases[key] == pin["phase"]}
     elif any(key in req for key in ("phase", "phases")):
         gaps.append("delivery cannot defer phase checks")
-    for key in ids - criteria.keys():
-        gaps.append(f"missing criterion {key}")
+    for key in ids:
+        if key not in criteria:
+            gaps.append(f"missing criterion {key}")
+        elif names(criteria[key]):
+            for channel in required.get(key, set()) - set(criteria[key]):
+                gaps.append(f"missing required channel {key}/{channel}")
 
 
 def check(record, target):
