@@ -276,6 +276,28 @@ official, mirror | `F6-AC2`
             record.update(head=head, patch_id=self.git("patch-id", "--verbatim", data=diff).split()[0])
         self.check("BLOCKED", "SC4", "SC5")
 
+    def test_legacy_success_column_is_independent_of_feature_columns(self):
+        self.commit_contract(DESIGN + """
+Success criterion | Example
+--- | ---
+SC7 | Installation from a mirror
+""")
+        self.check("BLOCKED", "SC7")
+        self.prove({**self.requirements["criteria"], "SC7": ["mirror"]})
+        self.check("PASS")
+
+    def test_separate_channel_table_preserves_post_launch_exclusion(self):
+        self.commit_contract(DESIGN + """
+ID | Required channels
+--- | ---
+SC2 | analytics
+SC7 | official, mirror, local
+""")
+        self.prove({**self.requirements["criteria"], "SC7": ["local"]})
+        self.check("BLOCKED", "official", "mirror")
+        self.prove({**self.requirements["criteria"], "SC7": ["official", "mirror", "local"]})
+        self.check("PASS")
+
     def test_replay_cannot_replace_live_even_with_notes(self):
         self.receipts["notes"] = ["Human can try Live later"]
         del self.receipts["evidence"]["SC1"]["Live"]
