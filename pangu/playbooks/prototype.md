@@ -32,11 +32,13 @@ Observe every variant on the real channel and collect raw evidence:
 
 ## Report and route by caller
 
+Route only the phase under test. Follow [phase readiness and promotion](../../product-design/SKILL.md#save-gate-and-hand-off) for mixed contracts. A settled experiment supplies evidence, never approval to implement.
+
 Present each variant's `.tmp/` path, evidence and tradeoffs. Report `settled` with a recommendation only when the evidence resolves the decision. Otherwise report `inconclusive` with the missing proof or `no executable fork`. Never copy throwaway code into production.
 
 | Caller | When `settled` | When `inconclusive` or `no executable fork` |
 | --- | --- | --- |
-| `product-design` (or `Draft` `product-design.md` exists) | Return evidence and direction to [product-design](../../product-design/SKILL.md) to settle the contract. | Return outcome to [product-design](../../product-design/SKILL.md) to keep `Draft` and stop or rescope (never loop back here). |
+| `product-design` or any caller testing a `Draft` phase or contract | Return evidence and direction to [product-design](../../product-design/SKILL.md#update-an-existing-contract) for a decision. | Keep the affected scope `Draft` and stop or rescope (never loop back here). |
 | `multi-phase-plan` | Return evidence and direction to [multi-phase-plan](multi-phase-plan.md) to write `doc/<slug>/plan.md` without coding. | Return outcome to [multi-phase-plan](multi-phase-plan.md) to hold and rescope without freezing an unsettled fork. |
 | Standalone prototype | Present comparison and stop for user direction. | Report finding and stop. |
 | Implementation caller (`feature` or `pangu` with settled bounds) | Hand chosen direction to [architect](../../architect/SKILL.md) and [feature](feature.md) for TDD implementation. | Report blocker or route to [architect](../../architect/SKILL.md) if no fork blocks design. |

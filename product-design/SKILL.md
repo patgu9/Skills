@@ -94,12 +94,21 @@ Follow [Task branch isolation](../pangu/SKILL.md#task-branch-isolation) before w
 
 Do not run a cross-vendor document audit on `product-design.md`.
 
+Apply readiness, confirmation and routing per phase. In a mixed contract, map IDs to phases and record each decision on its own line, for example:
+
+```md
+- Phase status: P1 = Agreed
+- Phase status: P2 = Draft
+```
+
+Set `product_design.phase` to the phase under review for the [feature design check](../agent-dispatch/SKILL.md#feature-design-check). Global `Agreed` alone cannot approve a phase. P1 may proceed while P2 runs a throwaway experiment if P1 can be built and verified independently. Hold dependent work. To promote P2, [update the contract](#update-an-existing-contract) with the evidence and decision.
+
 1. **Edit prose.** Clean with [technical-writing](../technical-writing/SKILL.md) and [unslop](../unslop/SKILL.md), keeping template headings, IDs, exact bounds, citations, `Inference:`, `TBD`, `Proposed default (TBD):`, and `Assumed default (TBD):` intact.
 2. **Run the readiness gate.**
    - Non-blocking `TBD`s (such as unknown `Post-launch` baselines) may pass downstream.
    - Blocking functional `TBD`s (missing bounds, limits, state rules, `Proposed default (TBD):` items, or public contracts in `F<n>-AC<m>`, `F<n>-E<m>`, or `Pre-ship` `SC<n>`) must be resolved or cut from v1 (`interactive`) or given `Assumed default (TBD):` defaults (`unattended`).
-   - If an empirical experiment is still needed (and [prototype](../pangu/playbooks/prototype.md) has not already returned `inconclusive` or `no executable fork`), keep `- Status: Draft`, skip step 3, and route to `prototype` in step 5. If `prototype` already returned `inconclusive` or `no executable fork`, keep `Draft` and stop to rescope.
-3. **Confirm or auto-pass.** Once readiness passes, get user confirmation and set `- Status: Agreed` (`interactive`), or auto-pass and set `- Status: Assumed (unattended)` (`unattended`). When pausing at `Draft` to request confirmation in `interactive` mode, commit the `Draft` on the task branch per [Task branch isolation](../pangu/SKILL.md#task-branch-isolation) so trunk stays clean, list every `Proposed default (TBD):` item for confirmation, and state the planned **Next route** using step 5 below (do not default to `architect` when multi-phase scope or an empirical fork applies).
+   - If an empirical experiment is needed, keep the affected scope `Draft`, skip step 3 and route to [prototype](../pangu/playbooks/prototype.md) in step 5. After `inconclusive` or `no executable fork`, keep that scope `Draft` and stop to rescope.
+3. **Confirm or auto-pass.** Once readiness passes, set the relevant contract or phase status to `Agreed` after user confirmation (`interactive`), or auto-pass as `Assumed (unattended)` (`unattended`). When pausing at `Draft` to request confirmation in `interactive` mode, commit the `Draft` on the task branch per [Task branch isolation](../pangu/SKILL.md#task-branch-isolation) so trunk stays clean, list every `Proposed default (TBD):` item for confirmation, and state the planned **Next route** using step 5 below (do not default to `architect` when multi-phase scope or an empirical fork applies).
 4. **Save and commit.** Save `doc/<slug>/product-design.md` and commit the finalized status to the task branch `HEAD` before any worktree worker or downstream stage starts (reply inline only for a standalone discussion that will not enter implementation).
 5. **Route by readiness then caller** (never hand off directly to coding):
    - **Status quo or dropped scope.** Log the non-build decision ([decision-log](../decision-log/SKILL.md) when active) and stop.
@@ -111,7 +120,7 @@ Do not run a cross-vendor document audit on `product-design.md`.
 
 End with a 5-item handoff summary:
 
-- **Contract:** path or `inline`, commit SHA, and `- Status:`
+- **Contract:** path or `inline`, commit SHA, `- Status:` and each phase's decision and next gate when phases differ
 - **Modes:** product mode and session mode
 - **Active IDs:** `F<n>`, `Pre-ship` `SC<n>`, and `Post-launch` `SC<n>`
 - **Open assumptions:** non-blocking `TBD`s, `Assumed default (TBD):` entries to carry to [ship](../ship/SKILL.md), and `decisions.tsv` path
@@ -124,7 +133,7 @@ When requirements change, a later interactive session promotes `Assumed (unatten
 1. Edit `doc/<slug>/product-design.md` in place (git tracks history). Reopen only affected IDs, never reusing removed IDs, and log removed or deferred IDs under **Scope**.
 2. Clean edited prose with [technical-writing](../technical-writing/SKILL.md) and [unslop](../unslop/SKILL.md), and log superseded defaults in [decision-log](../decision-log/SKILL.md) when active.
 3. Re-run steps 2 through 4 of *Save, gate, and hand off* (readiness gate, confirmation, commit to `HEAD`).
-4. Re-run [architect](../architect/SKILL.md) on reopened IDs (update `doc/<slug>/plan.md` when present), then update Red tests under [tdd](../tdd/SKILL.md) before editing production code.
+4. Once accepted, re-run [architect](../architect/SKILL.md) on reopened IDs and update `doc/<slug>/plan.md` when present. Pass the [feature design check](../agent-dispatch/SKILL.md#feature-design-check) before dispatch and edits. Start with Red tests under [tdd](../tdd/SKILL.md) before editing production code.
 
 ## Working references
 
