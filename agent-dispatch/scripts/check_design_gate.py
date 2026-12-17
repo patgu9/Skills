@@ -65,7 +65,8 @@ def check_revision(record, key, revision, prefix=""):
 
 
 def git(problem, *args):
-    result = subprocess.run(["git", "--literal-pathspecs", *args], capture_output=True, timeout=10)
+    result = subprocess.run(["git", "--no-replace-objects", "--literal-pathspecs", *args],
+                            capture_output=True, timeout=10)
     if result.returncode:
         raise ValueError(problem)
     return result.stdout.decode("utf-8")
