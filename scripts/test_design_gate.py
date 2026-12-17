@@ -205,6 +205,9 @@ class DesignGateTests(unittest.TestCase):
         self.save_tdd(receipt)
         self.invoke(True, *args)
         side = self.git("commit-tree", "HEAD^{tree}", "-p", receipt["start_sha"], "-m", "Side")
+        self.git("replace", receipt["green"]["sha"], side)
+        self.invoke(True, *args)
+        self.git("replace", "-d", receipt["green"]["sha"])
         self.save_tdd(dict(receipt, red=dict(receipt["red"], sha=receipt["green"]["sha"]),
                            green=dict(receipt["green"], sha=receipt["red"]["sha"])))
         self.invoke(False, *args)
