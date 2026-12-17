@@ -210,6 +210,20 @@ F6-E3 | official, mirror
         self.prove({"F3-AC1": ["CLI"], "F3-E2": ["CLI"]})
         self.check("PASS")
 
+    def test_space_delimited_rules_and_examples(self):
+        self.commit_contract(DESIGN + """
+- F2-AC1 仅在按键后开始计时。
+- F2-E1 按键前的事件不计入。
+
+| Rule | Example | Expected result |
+| --- | --- | --- |
+| F1-AC1 Check version | F1-E1 Matching helper | Start |
+""")
+        keys = ("F1-AC1", "F1-E1", "F2-AC1", "F2-E1")
+        self.check("BLOCKED", *keys)
+        self.prove({**self.requirements["criteria"], **dict.fromkeys(keys, ["CLI"])})
+        self.check("PASS")
+
     def test_prose_references_and_fenced_declarations_are_not_checks(self):
         self.commit_contract(DESIGN + """
 F8-AC1 and F8-E1 remain out of scope. See SC8.
