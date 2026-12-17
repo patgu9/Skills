@@ -84,6 +84,7 @@ Follow [Task branch isolation](../pangu/SKILL.md#task-branch-isolation) before w
 ### Specify features by example
 
 - Assign stable IDs (`SC<n>`, `F<n>`, `F<n>-AC<m>`, `F<n>-E<m>`). Never reuse a deleted ID.
+- Declare each promised verification path in the contract using the [Verify manifest's ID formats and Required channels column](../verify/SKILL.md#feature-verification-manifest). Give each path its own observable pass condition.
 - Write each **User story** as `To <outcome>, as a <role>, I want to <capability>`, tracing every `F<n>` to an `SC<n>` or explicit constraint.
 - State each `F<n>-AC<m>` rule with units and exact inclusive or exclusive bounds (`>`, `>=`, `<=`), putting exceptions in separate clauses.
 - Cover every `F<n>-AC<m>` with concrete `F<n>-E<m>` examples for normal cases, recovery, and both sides of every boundary (accepted boundary value and rejected next value with unchanged state).
