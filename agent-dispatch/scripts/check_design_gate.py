@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -20,6 +21,24 @@ ARENA_RULES = (
     "Behavior-preserving refactor",
     *ARENA_OVERRIDES,
 )
+TDD_STAGES = {
+    "red-green": ("red", "green"),
+    "red-only": ("red",),
+    "scaffold-only": ("green",),
+    "code-hygiene": ("green",),
+    "static-check": ("red", "green"),
+    "verify-infra-test": ("red", "green"),
+    "verify-infra-live": ("doctor", "green"),
+}
+
+
+def unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"remove duplicate JSON field {key}")
+        result[key] = value
+    return result
 
 
 def section(record, key, revision):
@@ -60,6 +79,30 @@ def contract_blob(ref, path):
     return entry.split("\t", 1)[0].split()[-1]
 
 
+def check_phases(lines, product, mode, path):
+    phases = {}
+    for line in lines:
+        if re.match(r"\s*-\s*Phase\s*:", line, re.I) and re.search(
+                r"\b(Draft|Assumed)\b", line, re.I):
+            raise ValueError(f"replace inline phase decisions in {path} with separate "
+                             "'- Phase status: P1 = Agreed' and '- Phase status: P2 = Draft' "
+                             "rows and select product_design.phase")
+        if not re.match(r"\s*-\s*Phase\s+status\b", line, re.I):
+            continue
+        match = re.fullmatch(r"- Phase status: (P[1-9][0-9]*) = (Agreed|Draft|Assumed \(unattended\))", line)
+        if not match or match[1] in phases:
+            raise ValueError(f"record one '- Phase status: P1 = Agreed' row per unique phase "
+                             f"in {path} using Agreed, Draft or Assumed (unattended)")
+        phases[match[1]] = match[2]
+    if phases:
+        selected = product.get("phase")
+        if not isinstance(selected, str) or selected not in phases:
+            raise ValueError(f"set product_design.phase to one phase ID from {path}")
+        if phases[selected] != "Agreed" and not (
+                mode == "unattended" and phases[selected] == "Assumed (unattended)"):
+            raise ValueError(f"obtain approval for {selected} in {path} before {mode} work")
+
+
 def check_contract(product, mode):
     path = required(product, "contract")
     match = re.fullmatch(r"doc/([^/\\\x00\r\n]+)/product-design\.md", path)
@@ -79,7 +122,9 @@ def check_contract(product, mode):
         raise ValueError(f"resolve staged or unstaged changes to {path}")
 
     document = git(f"cannot read {path}", "cat-file", "blob", blob)
-    statuses = [line for line in document.splitlines() if re.match(r"\s*-\s*Status\s*:", line, re.I)]
+    lines = document.splitlines()
+    check_phases(lines, product, mode, path)
+    statuses = [line for line in lines if re.match(r"\s*-\s*Status\s*:", line, re.I)]
     if not statuses and product["status"] == "REUSE":
         required(product, "legacy_approval")
         return
@@ -127,6 +172,8 @@ def check(record, revision, mode):
         raise ValueError("provide a JSON object on stdin")
     check_revision(record, "scope_revision", revision)
     required(record, "scope")
+    if "tdd_kind" in record:
+        required(record, "tdd_kind", TDD_STAGES)
     check_product(section(record, "product_design", revision), mode)
     check_arena(section(record, "arena", revision), revision)
     architecture = section(record, "architecture", revision)
@@ -173,9 +220,76 @@ def match_receipt(path, role, expected):
     if not path:
         raise ValueError(f"supply --{role}-receipt for this attempt")
     with open(path, encoding="utf-8") as source:
-        receipt = json.load(source)
+        receipt = json.load(source, object_pairs_hook=unique_fields)
     if compact(receipt) != compact(dict(expected, role=role)):
         raise ValueError(f"{path} does not match the required {role} receipt for this attempt")
+
+
+def check_commit(sha, base, head, stage):
+    problem = (f"provide a full {stage} SHA for a nonempty single-parent commit "
+               f"after {base} in worker HEAD history")
+    if len(sha) != len(head) or not re.fullmatch("[0-9a-f]+", sha) or sha == base:
+        raise ValueError(problem)
+    commit, *parents = git(problem, "rev-list", "--parents", "-1", sha).split()
+    if commit != sha or len(parents) != 1:
+        raise ValueError(problem)
+    git(problem, "merge-base", "--is-ancestor", base, sha)
+    git(problem, "merge-base", "--is-ancestor", sha, head)
+    trees = git(problem, "rev-parse", f"{sha}^{{tree}}", f"{parents[0]}^{{tree}}").split()
+    if trees[0] == trees[1]:
+        raise ValueError(problem)
+
+
+def check_tdd(path, kind, expected):
+    if not path:
+        raise ValueError("supply --tdd-receipt FILE with the worker's TDD evidence")
+    path = Path(path)
+    with path.open(encoding="utf-8") as source:
+        receipt = json.load(source, object_pairs_hook=unique_fields)
+    identity = ("task", "attempt", "start_sha", "worker_head")
+    if not isinstance(receipt, dict) or any(receipt.get(k) != expected[k] for k in identity):
+        raise ValueError(f"match task, attempt, start_sha and worker_head in {path}")
+    fields = {*identity, "kind", *TDD_STAGES[kind]}
+    if kind != "red-green":
+        fields.add("kickoff")
+    if receipt.get("kind") != kind or set(receipt) != fields:
+        raise ValueError(f"provide {kind} proof in {path} with fields {', '.join(sorted(fields))}")
+
+    files = [path]
+
+    def evidence(item, key):
+        ref = path.parent / required(item, key)
+        if not ref.is_file() or any(ref.samefile(other) for other in files):
+            raise ValueError(f"reference a separate {key} file in {path}")
+        with ref.open("rb") as source:
+            if not any(chunk.strip() for chunk in iter(lambda: source.read(8192), b"")):
+                raise ValueError(f"record the actual {key} in {ref}")
+        files.append(ref)
+
+    if kind != "red-green":
+        evidence(receipt, "kickoff")
+    base = expected["start_sha"]
+    head = expected["worker_head"]
+    for stage in TDD_STAGES[kind]:
+        item = receipt[stage]
+        if not isinstance(item, dict) or set(item) != {"sha", "command", "exit_code", "evidence"}:
+            raise ValueError(f"provide sha, command, exit_code and evidence for {stage} in {path}")
+        required(item, "command")
+        code = item["exit_code"]
+        if type(code) is not int or not (1 <= code <= 255 if stage == "red" else code == 0):
+            raise ValueError(f"record a failing Red and passing Green or Doctor exit_code for {stage}")
+        evidence(item, "evidence")
+        sha = required(item, "sha")
+        if kind == "red-green":
+            check_commit(sha, base, head, stage)
+            base = sha
+        elif stage == "red" and kind != "red-only":
+            if sha != base:
+                raise ValueError(f"record the failing {kind} baseline at start_sha")
+        else:
+            if sha != head:
+                raise ValueError(f"record {stage} at worker_head for {kind}")
+            check_commit(sha, base, head, stage)
 
 
 def stage_receipt(record, args):
@@ -203,6 +317,7 @@ def stage_receipt(record, args):
     if args.stage == "integration":
         match_receipt(args.pre_edit_receipt, "pre-edit", expected)
         expected["worker_head"] = head
+        check_tdd(args.tdd_receipt, record.get("tdd_kind", "red-green"), expected)
     return dict(expected, role=args.stage)
 
 
@@ -223,8 +338,11 @@ def main():
     parser.add_argument("--start-sha")
     parser.add_argument("--dispatch-receipt", metavar="FILE")
     parser.add_argument("--pre-edit-receipt", metavar="FILE")
+    parser.add_argument("--tdd-receipt", metavar="FILE")
     try:
         args = parser.parse_args()
+        if args.tdd_receipt is not None and args.stage != "integration":
+            raise ValueError("--tdd-receipt requires --stage integration")
         if not args.stage and any(v is not None for v in (
                 args.task, args.attempt, args.start_sha, args.dispatch_receipt, args.pre_edit_receipt)):
             raise ValueError("receipt options require --stage")
@@ -235,7 +353,7 @@ def main():
             return 0
         if args.revision < 1:
             raise ValueError("--revision must be a positive integer")
-        record = json.load(sys.stdin)
+        record = json.load(sys.stdin, object_pairs_hook=unique_fields)
         check(record, args.revision, args.mode)
         if args.stage:
             print(compact(stage_receipt(record, args)))
