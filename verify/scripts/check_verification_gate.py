@@ -82,17 +82,16 @@ BULLET = re.compile(
 
 
 def table_ids(header, cells):
+    success = header.index("id") if "id" in header else 0
+    if success < len(cells) and re.fullmatch(r"SC[0-9]+", cells[success]):
+        yield cells[success]
     columns = [header.index(name) for name in ("id", "rule", "example") if name in header]
     for index in columns or [0]:
         if index >= len(cells):
             continue
-        cell = cells[index]
-        if re.fullmatch(r"SC[0-9]+", cell):
-            yield cell
-        else:
-            feature = re.match(rf"({FEATURE_ID})[`*_]*(?:[.:](?=\s|$)|$)", cell)
-            if feature:
-                yield feature[1]
+        feature = re.match(rf"({FEATURE_ID})[`*_]*(?:[.:](?=\s|$)|$)", cells[index])
+        if feature:
+            yield feature[1]
 
 
 def contract_requirements(head, path):
@@ -100,6 +99,8 @@ def contract_requirements(head, path):
         raise ValueError("expected contract path doc/<slug>/product-design.md")
     document = git("show", f"{head}:{path}").decode()
     required = {}
+    post_launch = set()
+    channel_rows = []
     header = previous = []
     for line in contract_lines(document):
         bullet = BULLET.match(line)
@@ -116,19 +117,27 @@ def contract_requirements(head, path):
             header = [cell.casefold() for cell in previous]
             continue
         previous = cells
+        keys = list(table_ids(header, cells))
         if "check window" in header:
             column = header.index("check window")
             if column < len(cells) and cells[column].casefold() == "post-launch":
+                post_launch.update(keys)
                 continue
-        for key in table_ids(header, cells):
-            channels = required.setdefault(key, set())
+        for key in keys:
+            if set(header) != {"id", "required channels"}:
+                required.setdefault(key, set())
             if "required channels" in header:
                 column = header.index("required channels")
-                value = cells[column] if column < len(cells) else ""
-                items = [item.strip().strip("`*_").strip() for item in value.split(",")]
-                if not names(items):
-                    raise ValueError(f"{path}: give {key} distinct, nonempty comma-separated Required channels")
-                channels.update(items)
+                channel_rows.append((key, cells[column] if column < len(cells) else ""))
+
+    # A separate channel table can precede the metric's Check window declaration.
+    for key, value in channel_rows:
+        if key in post_launch and key not in required:
+            continue
+        items = [item.strip().strip("`*_").strip() for item in value.split(",")]
+        if not names(items):
+            raise ValueError(f"{path}: give {key} distinct, nonempty comma-separated Required channels")
+        required.setdefault(key, set()).update(items)
     return required
 
 
